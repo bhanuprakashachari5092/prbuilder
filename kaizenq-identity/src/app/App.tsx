@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
+import { useReducedMotion } from '../hooks/useReducedMotion.ts'
 import { AppProviders } from './providers/AppProviders.tsx'
 import { useApp } from './providers/AppContext.ts'
 import { useAuth } from './providers/AuthContext.tsx'
@@ -18,7 +19,7 @@ const MainAppContent: React.FC = () => {
     targetRouteAfterAuth,
     setTargetRouteAfterAuth,
   } = useApp()
-  const { user, isAdmin } = useAuth()
+  const { isAdmin } = useAuth()
 
   // Dedicated admin routing guard: Admin credentials are strictly for the Admin Console
   useEffect(() => {
@@ -34,6 +35,18 @@ const MainAppContent: React.FC = () => {
       setCurrentRoute('admin')
     }
   }, [isAdmin, currentRoute, setCurrentRoute])
+
+  // Fade between pages. Opacity only: a transform here would break sticky and fixed children.
+  const pageRef = useRef<HTMLDivElement>(null)
+  const reduced = useReducedMotion()
+  const lastRoute = useRef(currentRoute)
+  useEffect(() => {
+    if (lastRoute.current === currentRoute) return
+    lastRoute.current = currentRoute
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    if (reduced) return
+    pageRef.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' })
+  }, [currentRoute, reduced])
 
   const [showIntro, setShowIntro] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -53,7 +66,9 @@ const MainAppContent: React.FC = () => {
       {/* Cinematic Brand Intro on initial load */}
       {showIntro && <LogoIntro onComplete={handleIntroComplete} />}
 
-      <AppRoutes />
+      <div ref={pageRef}>
+        <AppRoutes />
+      </div>
 
       {/* Global Auth Modal */}
       <AuthModal
@@ -61,7 +76,7 @@ const MainAppContent: React.FC = () => {
         initialMode={authMode}
         onClose={() => setIsAuthOpen(false)}
         onSuccess={() => {
-          if (isAdmin || user?.email?.toLowerCase() === 'admin@gmail.com') {
+          if (isAdmin) {
             setCurrentRoute('admin')
             setTargetRouteAfterAuth(null)
           } else if (targetRouteAfterAuth) {

@@ -38,72 +38,33 @@ export function sanitizeRoute(route: string | null | undefined): string {
   return VALID_ROUTES.includes(trimmed as ValidRoute) ? trimmed : 'home'
 }
 
+/** Works out which page the current address stands for. */
+function resolveRoute(): string {
+  if (typeof window === 'undefined') return 'home'
+  const { hostname, pathname, search } = window.location
+
+  // Portfolios on a platform subdomain, a connected custom domain, or /p/:slug
+  if (getSubdomainFromHostname(hostname) || isCustomDomainHost(hostname) || pathname.startsWith('/p/')) {
+    return 'public-portfolio'
+  }
+
+  // Links from account emails, whichever path they open
+  const authUrl = authService.parseAuthUrl()
+  if (authUrl.isOAuthCallback || authUrl.isRecovery || authUrl.isSignupConfirmation) return 'auth'
+
+  const params = new URLSearchParams(search)
+  const path = pathname.replace(/^\/+/, '').split('/')[0]
+  if (VALID_ROUTES.includes(path as ValidRoute)) return path
+  // Return address used by Cashfree after a payment
+  if (params.has('order_id')) return 'dashboard'
+  return sanitizeRoute(params.get('route'))
+}
+
+// Only meaningful to the page that was opened with them
+const ONE_TIME_PARAMS = ['mode', 'oobCode', 'apiKey', 'lang', 'continueUrl', 'type', 'redirect', 'slug', 'tab']
+
 export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentRoute, setCurrentRouteState] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      // 1. Check if accessed via platform subdomain (e.g. username.prbuilder.in or username.localhost)
-      const hostnameSubdomain = getSubdomainFromHostname(window.location.hostname)
-      if (hostnameSubdomain) {
-        return 'public-portfolio'
-      }
-
-      // 1b. Check if accessed via connected custom domain (e.g. example.com or portfolio.example.com)
-      if (isCustomDomainHost(window.location.hostname)) {
-        return 'public-portfolio'
-      }
-
-      // 2. Check path-based public portfolio route (/p/:slug)
-      const pathname = window.location.pathname
-      if (pathname.startsWith('/p/')) {
-        return 'public-portfolio'
-      }
-
-      // 2b. Check admin route (/admin)
-      if (pathname === '/admin' || pathname.startsWith('/admin/')) {
-        return 'admin'
-      }
-
-      // 2c. Check auth route (/auth)
-      if (pathname === '/auth' || pathname.startsWith('/auth/')) {
-        const params = new URLSearchParams(window.location.search)
-        const routeParam = params.get('route')
-        const authUrl = authService.parseAuthUrl()
-        if (
-          routeParam &&
-          routeParam !== 'auth' &&
-          !authUrl.isOAuthCallback &&
-          !authUrl.isRecovery &&
-          !authUrl.isSignupConfirmation &&
-          !authUrl.isExpiredOtp
-        ) {
-          return sanitizeRoute(routeParam)
-        }
-        return 'auth'
-      }
-
-      // 2d. Check if URL contains OAuth callback, password recovery, or email confirmation parameters
-      const authUrl = authService.parseAuthUrl()
-      if (authUrl.isOAuthCallback || authUrl.isRecovery || authUrl.isSignupConfirmation || authUrl.isExpiredOtp) {
-        return 'auth'
-      }
-
-      // 2e. Check standard top-level pathname routes (e.g. /dashboard, /settings, /resume, /portfolio)
-      const cleanPath = pathname.replace(/^\/+/, '').split('/')[0]
-      if (cleanPath && VALID_ROUTES.includes(cleanPath as ValidRoute)) {
-        return cleanPath
-      }
-
-      // 2f. Check Cashfree return URL order_id parameter
-      const params = new URLSearchParams(window.location.search)
-      if (params.has('order_id')) {
-        return 'dashboard'
-      }
-
-      // 3. Check query param route (?route=...)
-      return sanitizeRoute(params.get('route'))
-    }
-    return 'home'
-  })
+  const [currentRoute, setCurrentRouteState] = useState<string>(resolveRoute)
 
   const [currentSlug, setCurrentSlug] = useState<string | undefined>(() => {
     if (typeof window !== 'undefined') {
@@ -141,68 +102,29 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
 
   const setCurrentRoute = useCallback((newRoute: string) => {
     const safeRoute = sanitizeRoute(newRoute)
-    setCurrentRouteState(safeRoute)
-
-    if (typeof window !== 'undefined') {
+    if (safeRoute !== 'public-portfolio') {
+      // Pages live at "/?route=name". Leaving an old path such as /dashboard in the
+      // address would open the wrong page after a reload.
+      const isSamePage = resolveRoute() === safeRoute
       const params = new URLSearchParams(window.location.search)
-      const currentPath = window.location.pathname
-      // When navigating away from /auth or /auth/callback to an internal route, normalize path to '/'
-      const basePath = currentPath === '/auth' || currentPath.startsWith('/auth/') ? '/' : currentPath
-
-      if (safeRoute === 'home') {
-        params.delete('route')
-        const newSearch = params.toString() ? `?${params.toString()}` : ''
-        window.history.pushState({ route: 'home' }, '', `${basePath}${newSearch}`)
-      } else if (safeRoute !== 'public-portfolio') {
-        params.set('route', safeRoute)
-        window.history.pushState({ route: safeRoute }, '', `${basePath}?${params.toString()}`)
-      }
+      ONE_TIME_PARAMS.forEach((name) => params.delete(name))
+      if (safeRoute === 'home') params.delete('route')
+      else params.set('route', safeRoute)
+      const query = params.toString()
+      window.history[isSamePage ? 'replaceState' : 'pushState']({ route: safeRoute }, '', query ? `/?${query}` : '/')
     }
+    setCurrentRouteState(safeRoute)
   }, [])
 
-  // Sync route changes with browser URL & popstate
+  // Follow the browser's back and forward buttons
   useEffect(() => {
-    if (typeof window === 'undefined') return
-
     const handlePopState = () => {
-      const hostnameSubdomain = getSubdomainFromHostname(window.location.hostname)
-      if (hostnameSubdomain) {
-        setCurrentRouteState('public-portfolio')
-        setCurrentSlug(hostnameSubdomain)
-        return
-      }
-
-      const pathname = window.location.pathname
-      if (pathname.startsWith('/p/')) {
-        setCurrentRouteState('public-portfolio')
-        setCurrentSlug(pathname.replace(/^\/p\//, '').replace(/\/$/, ''))
-      } else if (
-        pathname === '/auth' ||
-        pathname.startsWith('/auth/') ||
-        authService.parseOAuthCallback().isCallback ||
-        authService.parseAuthUrl().isRecovery ||
-        authService.parseAuthUrl().isSignupConfirmation ||
-        authService.parseAuthUrl().isExpiredOtp
-      ) {
-        const params = new URLSearchParams(window.location.search)
-        const routeParam = params.get('route')
-        const authUrl = authService.parseAuthUrl()
-        if (
-          routeParam &&
-          routeParam !== 'auth' &&
-          !authUrl.isOAuthCallback &&
-          !authUrl.isRecovery &&
-          !authUrl.isSignupConfirmation &&
-          !authUrl.isExpiredOtp
-        ) {
-          setCurrentRouteState(sanitizeRoute(routeParam))
-        } else {
-          setCurrentRouteState('auth')
-        }
-      } else {
-        const params = new URLSearchParams(window.location.search)
-        setCurrentRouteState(sanitizeRoute(params.get('route')))
-      }
+      const { hostname, pathname } = window.location
+      const slug =
+        getSubdomainFromHostname(hostname) ||
+        (pathname.startsWith('/p/') ? pathname.replace(/^\/p\//, '').replace(/\/$/, '') : null)
+      if (slug) setCurrentSlug(slug)
+      setCurrentRouteState(resolveRoute())
     }
 
     window.addEventListener('popstate', handlePopState)

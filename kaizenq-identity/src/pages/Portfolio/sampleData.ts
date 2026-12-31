@@ -16,7 +16,7 @@ export const DEFAULT_EMPTY_PORTFOLIO: PortfolioData = {
     portfolioUrl: '',
     twitterUrl: '',
     resumeUrl: '',
-    slug: 'portfolio',
+    slug: '',
   },
   skills: {
     languages: [],

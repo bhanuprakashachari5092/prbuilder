@@ -665,7 +665,7 @@ export const AdminPricingView: React.FC = () => {
               developer, minimal, midnight
             </p>
             <p className="text-[11px] text-slate-500">
-              Unlimited project showcases, work experience, skill matrices, and instant hosting on kaizenq.me remain free.
+              Unlimited project showcases, work experience, skill matrices, and instant hosting on prbuilder.xyz remain free.
             </p>
           </div>
         </div>

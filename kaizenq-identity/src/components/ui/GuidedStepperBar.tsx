@@ -14,7 +14,6 @@ export interface GuidedStepperBarProps {
   onStepClick: (index: number) => void
   onNext?: () => void
   onPrev?: () => void
-  title?: string
   className?: string
 }
 
@@ -24,7 +23,6 @@ export const GuidedStepperBar: React.FC<GuidedStepperBarProps> = ({
   onStepClick,
   onNext,
   onPrev,
-  title = 'Portfolio Guided Builder',
   className = '',
 }) => {
   const currentStep = steps[activeStepIndex] || steps[0]
@@ -33,10 +31,10 @@ export const GuidedStepperBar: React.FC<GuidedStepperBarProps> = ({
 
   return (
     <nav
-      aria-label="Portfolio builder progress"
-      className={`bg-white border-b border-slate-200/90 px-3 sm:px-6 py-2 shadow-xs transition-colors ${className}`}
+      aria-label="Builder steps"
+      className={`no-print bg-white border-b border-slate-200 px-3 sm:px-4 py-1.5 ${className}`}
     >
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3">
         {/* Mobile View: Compact Progress "Step X of Y: Label" + Arrow Controls */}
         <div className="flex md:hidden items-center justify-between w-full gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -71,18 +69,6 @@ export const GuidedStepperBar: React.FC<GuidedStepperBarProps> = ({
           </div>
         </div>
 
-        {/* Desktop View: Left Step Indicator */}
-        <div className="hidden md:flex items-center gap-2.5 shrink-0">
-          {title && (
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              {title}
-            </span>
-          )}
-          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-            Step {activeStepIndex + 1} / {steps.length}
-          </span>
-        </div>
-
         {/* Desktop View: Stepper Nav Pills */}
         <div className="hidden md:flex items-center gap-1 overflow-x-auto py-0.5 scrollbar-none">
           {steps.map((step, idx) => {
@@ -94,12 +80,12 @@ export const GuidedStepperBar: React.FC<GuidedStepperBarProps> = ({
                 key={step.id}
                 type="button"
                 onClick={() => onStepClick(idx)}
-                className={`group flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-all whitespace-nowrap cursor-pointer shrink-0 ${
+                className={`group flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] font-medium transition-colors whitespace-nowrap cursor-pointer shrink-0 ${
                   isActive
-                    ? 'bg-blue-600 text-white font-semibold shadow-xs'
+                    ? 'bg-[#14214F] text-white font-semibold'
                     : isCompleted
-                    ? 'bg-slate-100 text-slate-700 hover:bg-slate-200/80 hover:text-slate-900'
-                    : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100/70'
+                    ? 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
                 }`}
                 title={step.label}
               >

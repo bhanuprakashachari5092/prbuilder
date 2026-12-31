@@ -1,59 +1,79 @@
 import React from 'react'
-import { ArrowRight, ExternalLink } from 'lucide-react'
-import { Button } from '../../../components/ui/Button.tsx'
+import { ContentLoading } from '../../../components/ui/ContentLoading.tsx'
+import { useSteadyLoading } from '../../../hooks/useSteadyLoading.ts'
+import { useAuth } from '../../../app/providers/AuthContext.tsx'
+import type { PortfolioData } from '../../Portfolio/types.ts'
+import { completePortfolio, portfolioHasContent } from '../../Portfolio/storage.ts'
+import { completeResume, resumeHasContent } from '../../Resume/storage.ts'
+import type { ResumeData } from '../../Resume/types.ts'
+import type { DashboardTab } from '../types.ts'
+import type { Workspace } from '../useWorkspace.ts'
+import { DashboardStatCard } from './DashboardStatCard.tsx'
+import { NextSteps, type NextStep } from './NextSteps.tsx'
+import { PageHeading } from './PageHeading.tsx'
+import { RecentActivity } from './RecentActivity.tsx'
+import { WorkspaceError } from './WorkspaceError.tsx'
 
 export interface WelcomeSectionProps {
-  displayName?: string | null
-  hasStartedBuilding: boolean
-  publishedSlug?: string | null
-  onContinueBuilding: () => void
+  workspace: Workspace
+  onSelectTab: (tab: DashboardTab) => void
 }
 
-export const WelcomeSection: React.FC<WelcomeSectionProps> = ({
-  displayName,
-  hasStartedBuilding,
-  publishedSlug,
-  onContinueBuilding,
-}) => {
-  const greeting = displayName ? `Welcome back, ${displayName}` : 'Welcome to your workspace'
+/** The first page after signing in. */
+export const WelcomeSection: React.FC<WelcomeSectionProps> = ({ workspace, onSelectTab }) => {
+  const { user, profile } = useAuth()
+  const { status, resume: resumeRow, portfolio: portfolioRow, activities, reload } = workspace
+  const isLoading = useSteadyLoading(status === 'loading')
+  const firstName = (profile?.display_name || user?.displayName || '').trim().split(/\s+/)[0]
+
+  if (status === 'error') return <WorkspaceError onRetry={reload} />
+
+  const savedResume = resumeRow?.resume_data ? completeResume(resumeRow.resume_data as unknown as ResumeData) : null
+  const savedPortfolio = portfolioRow?.portfolio_data
+    ? completePortfolio(portfolioRow.portfolio_data as unknown as PortfolioData)
+    : null
+  const resume = savedResume && resumeHasContent(savedResume) ? savedResume : null
+  const portfolio = savedPortfolio && portfolioHasContent(savedPortfolio) ? savedPortfolio : null
+  const liveSlug = portfolioRow?.publication_status === 'published' ? portfolioRow.slug : null
+
+  const steps: NextStep[] = [
+    { title: 'Write your resume', done: Boolean(resume), tab: 'resume' },
+    { title: 'Add a project', done: Boolean(portfolio?.projects.length), tab: 'projects' },
+    { title: 'Complete your profile', done: Boolean(profile?.headline && profile?.bio && profile?.location), tab: 'profile' },
+    { title: 'Publish your portfolio', done: Boolean(liveSlug), tab: 'publish' },
+  ]
+  const next = steps.find((s) => !s.done)
 
   return (
-    <div className="rounded-2xl bg-white border border-[#E2E8F0] p-6 sm:p-8 shadow-sm">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-        <div className="space-y-1.5 max-w-xl">
-          <h2 className="text-xl sm:text-2xl font-bold text-[#111827] tracking-tight">
-            {greeting}
-          </h2>
-          <p className="text-xs sm:text-sm text-[#64748B] leading-relaxed">
-            {hasStartedBuilding
-              ? 'Pick up where you left off. Update your ATS resume, refine your developer portfolio, or manage your project showcase.'
-              : 'Create an ATS-optimized resume and an interactive personal portfolio to showcase your engineering work.'}
-          </p>
-        </div>
+    <div className="space-y-5">
+      <PageHeading title={firstName ? `Hi, ${firstName}` : 'Hi there'}>
+        {isLoading
+          ? 'Opening your work...'
+          : next
+            ? `Next up: ${next.title.toLowerCase()}.`
+            : 'Everything is ready. Share your link and keep it fresh.'}
+      </PageHeading>
 
-        <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <Button
-            variant="glow"
-            size="md"
-            onClick={onContinueBuilding}
-            rightIcon={<ArrowRight className="w-4 h-4" />}
-          >
-            {hasStartedBuilding ? 'Continue Building' : 'Start Building'}
-          </Button>
-
-          {publishedSlug && (
-            <a
-              href={`/p/${publishedSlug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#E2E8F0] hover:bg-[#F8FAFC] text-xs font-semibold text-[#111827] transition-colors"
-            >
-              <ExternalLink className="w-3.5 h-3.5 text-[#64748B]" />
-              <span>Live Portfolio</span>
-            </a>
-          )}
+      {isLoading ? (
+        <ContentLoading label="Getting your resume and portfolio..." className="min-h-96" />
+      ) : (
+        <div className="space-y-5 animate-fadeIn">
+          <DashboardStatCard
+            resume={resume}
+            resumeSavedAt={resumeRow?.updated_at}
+            portfolio={portfolio}
+            portfolioSavedAt={portfolioRow?.updated_at}
+            liveSlug={liveSlug}
+            onOpenResume={() => onSelectTab('resume')}
+            onOpenPortfolio={() => onSelectTab('portfolio')}
+            onOpenPublish={() => onSelectTab('publish')}
+          />
+          <div className={activities.length > 0 ? 'grid lg:grid-cols-2 gap-5 items-start' : ''}>
+            {next && <NextSteps steps={steps} onSelectTab={onSelectTab} />}
+            {activities.length > 0 && <RecentActivity activities={activities} />}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   )
 }

@@ -8,6 +8,7 @@ import JSZip from 'jszip'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ADMIN_EMAIL, isAdminAccount } from '../src/lib/admin.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '..')
@@ -2191,11 +2192,15 @@ function testAdminDashboardManagement() {
   const authorizedAttempt = verifyAdminAccess(adminUser, adminProfile)
   assert(authorizedAttempt.authorized === true && authorizedAttempt.error === null, 'Permits verified administrator access')
 
-  const configuredAdminUser = { id: 'usr_cfg_admin', email: 'admin@gmail.com' }
-  const verifyAdminByEmail = (user) => {
-    return Boolean(user?.email?.toLowerCase() === 'admin@gmail.com' || user?.email?.toLowerCase() === 'bhanuprakashachari5092@gmail.com')
-  }
-  assert(verifyAdminByEmail(configuredAdminUser) === true, 'admin@gmail.com is recognized as authorized platform administrator')
+  assert(isAdminAccount({ email: ADMIN_EMAIL, emailVerified: true }) === true, 'Owner with a verified email is the administrator')
+  assert(isAdminAccount({ email: ADMIN_EMAIL, emailVerified: false }) === false, 'Owner address without verification gets no admin access')
+  assert(isAdminAccount({ email: 'admin@gmail.com', emailVerified: true }) === false, 'admin@gmail.com gets no admin access')
+  assert(isAdminAccount(null) === false, 'Signed-out visitor gets no admin access')
+
+  const rules = fs.readFileSync(path.join(rootDir, '..', 'firestore.rules'), 'utf8')
+  const adminRule = rules.slice(rules.indexOf('function isAdmin()'), rules.indexOf('function isValidProfile'))
+  assert(adminRule.includes(ADMIN_EMAIL) && adminRule.includes('email_verified == true'), 'firestore.rules requires the verified owner email')
+  assert(!adminRule.includes('admin@gmail.com') && !adminRule.includes('||'), 'firestore.rules has no other way to become admin')
 
   // B. Privilege Escalation Prevention Trigger Logic
   const simulateProfileUpdateTrigger = (actorIsAdmin, oldProfile, newProfile) => {
@@ -2969,7 +2974,7 @@ async function testProductionAdminDashboardPlatformManagement() {
   const appPath = path.join(rootDir, 'src', 'app', 'App.tsx')
   const appContent = fs.readFileSync(appPath, 'utf8')
   assert(appContent.includes("isAdmin &&") && appContent.includes("setCurrentRoute('admin')"), 'App.tsx automatically redirects admin users away from student routes to admin console')
-  assert(appContent.includes("user?.email?.toLowerCase() === 'admin@gmail.com'"), 'App.tsx detects admin@gmail.com on authentication success')
+  assert(!appContent.includes('admin@gmail.com'), 'App.tsx has no hard-coded admin address')
 
   const routesPath = path.join(rootDir, 'src', 'app', 'routes.tsx')
   const routesContent = fs.readFileSync(routesPath, 'utf8')

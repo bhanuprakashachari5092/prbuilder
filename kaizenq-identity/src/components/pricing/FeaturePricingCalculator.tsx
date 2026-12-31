@@ -48,10 +48,10 @@ export const FeaturePricingCalculator: React.FC<FeaturePricingCalculatorProps> =
     {
       id: 'classic-ats' as ResumeTemplateId,
       name: 'Classic ATS Resume',
-      desc: 'Single-column high-readability structure verified for corporate ATS scanners.',
+      desc: 'Single-column high-readability structure that applicant tracking systems can read.',
       isFree: true,
       productId: undefined,
-      badgeText: '99% ATS Pass',
+      badgeText: 'ATS-friendly',
       accentGradient: 'from-emerald-500 to-teal-600',
     },
     {

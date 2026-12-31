@@ -14,7 +14,7 @@ export const SITE_CONFIG = {
   collaborationText: 'Powered by Shaivikait Technologies (www.shaivikaittechnologies.in)',
   tagline: 'ATS Resumes, 3D Portfolios & Verified Custom Domains',
   description:
-    'PR Builder by Shaivikait Technologies — Build an ATS-optimized resume, cinematic 3D portfolio, and personal custom domain.',
+    'PR Builder by Shaivikait Technologies: build an ATS-friendly resume, a live portfolio and a personal custom domain.',
   version: '2.4.0',
   cohortSize: '350 Participants Rollout',
   eventTag: 'Shaivikait Technologies • PR Builder',
@@ -130,43 +130,93 @@ export const HOW_IT_WORKS_STEPS: StepItem[] = [
   },
 ]
 
+export type TemplateKind = 'portfolio' | 'resume'
+
 export interface TemplateItem {
+  /** Matches PortfolioThemeId or ResumeTemplateId in the builders. */
   id: string
+  kind: TemplateKind
   name: string
-  tag: string
   description: string
-  accentColor: string
+  /** Completes the sentence "Good for ...". */
   recommendedFor: string
   features: string[]
+  colors: { bg: string; ink: string; accent: string; soft: string }
 }
 
+/** The themes and templates that the builders really offer. */
 export const TEMPLATES_DATA: TemplateItem[] = [
   {
-    id: 'minimal-mono',
-    name: 'Obsidian Minimal',
-    tag: 'Popular',
-    description: 'Ultra-clean deep navy typography with crisp lines inspired by Linear and developer documentation.',
-    accentColor: '#4F8CFF',
-    recommendedFor: 'Backend & Systems Engineers',
-    features: ['Terminal aesthetic headers', 'Compact project list', 'High contrast readability'],
+    id: 'developer',
+    kind: 'portfolio',
+    name: 'Developer',
+    description: 'A dark terminal look with monospace type and green accents.',
+    recommendedFor: 'backend and systems engineers',
+    features: ['Terminal-style headings', 'High-contrast dark theme'],
+    colors: { bg: '#0B1015', ink: '#F1F5F9', accent: '#34D399', soft: '#1C2833' },
   },
   {
-    id: 'modern-craft',
-    name: 'Kinetic Studio',
-    tag: 'Design-Forward',
-    description: 'Subtle motion accents, interactive project tiles, and visual media showcase.',
-    accentColor: '#8CD8FF',
-    recommendedFor: 'Full-Stack & Frontend Crafters',
-    features: ['Fluid hover states', 'Interactive code previews', 'Media gallery integration'],
+    id: 'minimal',
+    kind: 'portfolio',
+    name: 'Minimal',
+    description: 'Black, white and plenty of space, so the work does the talking.',
+    recommendedFor: 'anyone who wants a quiet, timeless page',
+    features: ['Light and dark modes', 'Generous white space'],
+    colors: { bg: '#FAFAFA', ink: '#18181B', accent: '#18181B', soft: '#E4E4E7' },
   },
   {
-    id: 'academic-scholar',
-    name: 'Vanguard Scholar',
-    tag: 'Research',
-    description: 'Structured layout emphasizing research papers, university milestones, and academic awards.',
-    accentColor: '#DCEBFF',
-    recommendedFor: 'ML Researchers & Postgraduates',
-    features: ['Citation badges', 'Publication bibliography', 'Advisor endorsement links'],
+    id: 'creative',
+    kind: 'portfolio',
+    name: 'Creative',
+    description: 'Deep violet with bright gradient accents and bold headings.',
+    recommendedFor: 'designers and front-end developers',
+    features: ['Gradient accents', 'Expressive headings'],
+    colors: { bg: '#0D0B18', ink: '#FFFFFF', accent: '#EC4899', soft: '#2A2356' },
+  },
+  {
+    id: 'modern',
+    kind: 'portfolio',
+    name: 'Modern',
+    description: 'Clean white cards with blue accents that are quick to scan.',
+    recommendedFor: 'full-stack developers and product teams',
+    features: ['Card-based layout', 'Bright, readable theme'],
+    colors: { bg: '#F7F9FC', ink: '#111827', accent: '#2563EB', soft: '#DBE7FB' },
+  },
+  {
+    id: 'classic-ats',
+    kind: 'resume',
+    name: 'Classic ATS',
+    description: 'A single column with standard headings that applicant tracking systems can read.',
+    recommendedFor: 'large companies and campus placements',
+    features: ['Single-column layout', 'Standard section headings'],
+    colors: { bg: '#FFFFFF', ink: '#111827', accent: '#111827', soft: '#D5DCE6' },
+  },
+  {
+    id: 'minimal',
+    kind: 'resume',
+    name: 'Minimal',
+    description: 'Balanced type with light divider lines, on screen or on paper.',
+    recommendedFor: 'one-page resumes',
+    features: ['Subtle dividers', 'Print-ready A4'],
+    colors: { bg: '#FFFFFF', ink: '#27272A', accent: '#52525B', soft: '#E4E4E7' },
+  },
+  {
+    id: 'modern-professional',
+    kind: 'resume',
+    name: 'Modern Professional',
+    description: 'A two-tone header that puts your name and role first.',
+    recommendedFor: 'experienced engineers and managers',
+    features: ['Two-tone header', 'Compact sections'],
+    colors: { bg: '#FFFFFF', ink: '#111827', accent: '#2563EB', soft: '#BCD3FB' },
+  },
+  {
+    id: 'technical',
+    kind: 'resume',
+    name: 'Technical',
+    description: 'Monospace details and skill chips that make room for your tech stack.',
+    recommendedFor: 'developers with several projects to show',
+    features: ['Skill chips', 'Project highlights'],
+    colors: { bg: '#FFFFFF', ink: '#0F172A', accent: '#0F766E', soft: '#CDEBE6' },
   },
 ]
 

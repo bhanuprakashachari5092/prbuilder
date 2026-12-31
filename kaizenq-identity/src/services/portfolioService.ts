@@ -10,8 +10,7 @@ import {
   limit,
   addDoc,
 } from 'firebase/firestore'
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
-import { db, storage, isFirebaseConfigured, getBaseAppUrl } from '../lib/firebase.ts'
+import { db, isFirebaseConfigured, getBaseAppUrl } from '../lib/firebase.ts'
 import type { Database } from '../types/database.types.ts'
 import type { PortfolioData } from '../pages/Portfolio/types.ts'
 import {
@@ -87,6 +86,8 @@ export const portfolioService = {
       const now = new Date().toISOString()
 
       const existing = await this.getUserPortfolio(userId)
+      // Saving without knowing the current status would turn a published portfolio back into a draft
+      if (existing.error) throw existing.error
       const docId = existing.data?.id || userId
       const portfolioRef = doc(db, 'portfolios', docId)
 
@@ -95,8 +96,10 @@ export const portfolioService = {
         user_id: userId,
         title,
         theme,
-        slug: cleanSlug || existing.data?.slug || null,
-        portfolio_data: portfolioData as unknown as PortfolioRow['portfolio_data'],
+        // A live link only changes by publishing again, which checks that the new one is free
+        slug: (existing.data?.publication_status === 'published' ? existing.data.slug : cleanSlug) || existing.data?.slug || null,
+        // Firestore refuses a document with an undefined field; a JSON copy leaves those out
+        portfolio_data: JSON.parse(JSON.stringify(portfolioData)) as PortfolioRow['portfolio_data'],
         publication_status: existing.data?.publication_status || 'draft',
         published_at: existing.data?.published_at || null,
         created_at: existing.data?.created_at || now,
@@ -391,36 +394,5 @@ export const portfolioService = {
   async isSlugAvailable(slug: string, currentPortfolioId?: string): Promise<boolean> {
     const res = await this.checkSlugAvailability(slug, currentPortfolioId)
     return res.available
-  },
-
-  /**
-   * Upload portfolio project image to Firebase Storage
-   */
-  async uploadProjectImage(userId: string, file: File): Promise<{ path: string | null; publicUrl: string | null; error: Error | null }> {
-    if (!isFirebaseConfigured()) {
-      return { path: null, publicUrl: null, error: new Error('Firebase is not configured.') }
-    }
-
-    if (file.size > 8 * 1024 * 1024) {
-      return { path: null, publicUrl: null, error: new Error('Project image must be under 8MB.') }
-    }
-
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']
-    if (!allowedTypes.includes(file.type)) {
-      return { path: null, publicUrl: null, error: new Error('Invalid image file format.') }
-    }
-
-    try {
-      const fileExt = file.name.split('.').pop() || 'png'
-      const filePath = `project-images/${userId}/project-${Date.now()}.${fileExt}`
-      const storageRef = ref(storage, filePath)
-
-      await uploadBytes(storageRef, file, { contentType: file.type })
-      const publicUrl = await getDownloadURL(storageRef)
-
-      return { path: filePath, publicUrl, error: null }
-    } catch (err) {
-      return { path: null, publicUrl: null, error: err as Error }
-    }
   },
 }

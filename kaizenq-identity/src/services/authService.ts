@@ -3,12 +3,15 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   sendPasswordResetEmail,
-  updatePassword as firebaseUpdatePassword,
+  applyActionCode,
+  confirmPasswordReset,
+  verifyPasswordResetCode,
   sendEmailVerification,
   updateProfile as firebaseUpdateProfile,
   GoogleAuthProvider,
   signInWithPopup,
   onAuthStateChanged,
+  type ActionCodeSettings,
   type User as FirebaseUser,
 } from 'firebase/auth'
 import { auth, isFirebaseConfigured } from '../lib/firebase.ts'
@@ -19,6 +22,8 @@ export interface AppUser {
   email: string | null
   displayName: string | null
   photoURL: string | null
+  /** The photo on the linked Google account, if there is one. */
+  googlePhotoURL?: string | null
   emailVerified: boolean
   created_at: string
   user_metadata: {
@@ -40,7 +45,6 @@ export interface AppUser {
 
 export interface AppSession {
   user: AppUser
-  access_token: string
 }
 
 export interface AuthResponse<T = unknown> {
@@ -62,22 +66,28 @@ export const VALID_APPLICATION_ROUTES = [
 
 export type ValidApplicationRoute = (typeof VALID_APPLICATION_ROUTES)[number]
 
+// Firebase announces a new account before its name can be saved, so the name typed
+// at sign-up is kept here until then. Otherwise the profile is created without it.
+let pendingDisplayName: string | null = null
+
 export function toAppUser(fbUser: FirebaseUser): AppUser {
+  const displayName = fbUser.displayName || pendingDisplayName
   const providerId = fbUser.providerData?.[0]?.providerId || 'password'
   return {
     id: fbUser.uid,
     uid: fbUser.uid,
     email: fbUser.email,
-    displayName: fbUser.displayName,
+    displayName,
     photoURL: fbUser.photoURL,
+    googlePhotoURL: fbUser.providerData?.find((p) => p.providerId === 'google.com')?.photoURL ?? null,
     emailVerified: fbUser.emailVerified,
     created_at: fbUser.metadata?.creationTime
       ? new Date(fbUser.metadata.creationTime).toISOString()
       : new Date().toISOString(),
     user_metadata: {
-      display_name: fbUser.displayName || undefined,
-      full_name: fbUser.displayName || undefined,
-      name: fbUser.displayName || undefined,
+      display_name: displayName || undefined,
+      full_name: displayName || undefined,
+      name: displayName || undefined,
       avatar_url: fbUser.photoURL,
       picture: fbUser.photoURL,
     },
@@ -105,9 +115,24 @@ function mapFirebaseAuthError(err: unknown): Error {
     case 'auth/too-many-requests':
       return new Error('Too many attempts. Please wait a moment and try again.')
     case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+    case 'auth/user-cancelled':
       return new Error('Google sign-in was cancelled.')
+    case 'auth/popup-blocked':
+      return new Error('Your browser blocked the Google window. Allow pop-ups for this site, then try again.')
+    case 'auth/network-request-failed':
+      return new Error('Could not reach the server. Check your internet connection and try again.')
+    case 'auth/user-disabled':
+      return new Error('This account has been disabled. Please contact support.')
+    case 'auth/account-exists-with-different-credential':
+      return new Error('This email already has an account with a password. Sign in with your email and password.')
+    case 'auth/operation-not-allowed':
+      return new Error('This sign-in method is not turned on yet. Please try another one.')
+    case 'auth/expired-action-code':
+    case 'auth/invalid-action-code':
+      return new Error('This link has expired or was already used. Please request a new one.')
     case 'auth/unauthorized-domain':
-      return new Error('This domain is not authorized for Google Sign-In in Firebase Console.')
+      return new Error('Google sign-in is not available on this web address. Please use email and password.')
     default:
       return err instanceof Error ? err : new Error(message)
   }
@@ -162,6 +187,17 @@ export const getAuthRedirectBaseUrl = (): string => {
   return 'https://www.prbuilder.xyz'
 }
 
+/** Sends an account email whose "Continue" button returns to this site. */
+async function sendWithReturnLink(send: (settings?: ActionCodeSettings) => Promise<void>) {
+  try {
+    await send({ url: `${getAuthRedirectBaseUrl()}/auth` })
+  } catch (err) {
+    // This address is not on the project's allowed list: send the plain email instead.
+    if (!String((err as { code?: string })?.code).includes('continue-uri')) throw err
+    await send()
+  }
+}
+
 export const authService = {
   /**
    * Register a new student account using email and password.
@@ -178,25 +214,26 @@ export const authService = {
       }
     }
 
+    const resolvedName = (displayName || email.split('@')[0] || 'Student Builder').trim()
+    pendingDisplayName = resolvedName
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password)
-      const resolvedName = (displayName || email.split('@')[0] || 'Student Builder').trim()
-      if (resolvedName) {
-        await firebaseUpdateProfile(cred.user, { displayName: resolvedName }).catch(() => {})
-      }
-      await sendEmailVerification(cred.user).catch(() => {})
+      await firebaseUpdateProfile(cred.user, { displayName: resolvedName }).catch(() => {})
+      // Not awaited: a slow email must not hold up the new account
+      sendWithReturnLink((settings) => sendEmailVerification(cred.user, settings)).catch(() => {})
 
       const appUser = toAppUser(cred.user)
-      const token = await cred.user.getIdToken()
       return {
         data: {
           user: appUser,
-          session: { user: appUser, access_token: token },
+          session: { user: appUser },
         },
         error: null,
       }
     } catch (err) {
       return { data: null, error: mapFirebaseAuthError(err) }
+    } finally {
+      pendingDisplayName = null
     }
   },
 
@@ -217,11 +254,10 @@ export const authService = {
     try {
       const cred = await signInWithEmailAndPassword(auth, email, password)
       const appUser = toAppUser(cred.user)
-      const token = await cred.user.getIdToken()
       return {
         data: {
           user: appUser,
-          session: { user: appUser, access_token: token },
+          session: { user: appUser },
         },
         error: null,
       }
@@ -256,7 +292,32 @@ export const authService = {
     }
 
     try {
-      await sendPasswordResetEmail(auth, email)
+      await sendWithReturnLink((settings) => sendPasswordResetEmail(auth, email, settings))
+      return { error: null }
+    } catch (err) {
+      // Never reveal whether an email address has an account
+      if ((err as { code?: string })?.code === 'auth/user-not-found') return { error: null }
+      return { error: mapFirebaseAuthError(err) }
+    }
+  },
+
+  /**
+   * Checks the code from a password reset email and returns the account it belongs to.
+   */
+  async checkResetCode(code: string): Promise<{ email: string | null; error: Error | null }> {
+    try {
+      return { email: await verifyPasswordResetCode(auth, code), error: null }
+    } catch (err) {
+      return { email: null, error: mapFirebaseAuthError(err) }
+    }
+  },
+
+  /**
+   * Sets a new password using the code from a password reset email.
+   */
+  async completePasswordReset(code: string, password: string): Promise<{ error: Error | null }> {
+    try {
+      await confirmPasswordReset(auth, code, password)
       return { error: null }
     } catch (err) {
       return { error: mapFirebaseAuthError(err) }
@@ -264,28 +325,36 @@ export const authService = {
   },
 
   /**
-   * Update current user's password.
+   * Confirms an email address using the code from a verification email.
    */
-  async updatePassword(password: string): Promise<AuthResponse<{ user: AppUser | null }>> {
-    if (!isFirebaseConfigured() || !auth.currentUser) {
-      return {
-        data: null,
-        error: new Error('No authenticated user session found.'),
-      }
-    }
-
+  async verifyEmail(code: string): Promise<{ error: Error | null }> {
     try {
-      await firebaseUpdatePassword(auth.currentUser, password)
-      return { data: { user: toAppUser(auth.currentUser) }, error: null }
+      await applyActionCode(auth, code)
+      await auth.currentUser?.reload()
+      return { error: null }
     } catch (err) {
-      return { data: null, error: mapFirebaseAuthError(err) }
+      return { error: mapFirebaseAuthError(err) }
     }
+  },
+
+  /**
+   * Re-reads the signed-in account, for example after its email was verified in another tab.
+   */
+  async reloadUser(): Promise<AppUser | null> {
+    try {
+      await auth.currentUser?.reload()
+      // The database rules read email_verified from the token, so fetch a fresh one
+      await auth.currentUser?.getIdToken(true)
+    } catch {
+      // Offline: keep what we have
+    }
+    return auth.currentUser ? toAppUser(auth.currentUser) : null
   },
 
   /**
    * Resend signup verification confirmation email.
    */
-  async resendVerificationEmail(_email?: string): Promise<{ error: Error | null }> {
+  async resendVerificationEmail(): Promise<{ error: Error | null }> {
     if (!isFirebaseConfigured() || !auth.currentUser) {
       return {
         error: new Error('Please sign in first to resend the verification email.'),
@@ -293,7 +362,8 @@ export const authService = {
     }
 
     try {
-      await sendEmailVerification(auth.currentUser)
+      const { currentUser } = auth
+      await sendWithReturnLink((settings) => sendEmailVerification(currentUser, settings))
       return { error: null }
     } catch (err) {
       return { error: mapFirebaseAuthError(err) }
@@ -372,57 +442,24 @@ export const authService = {
     }
   },
 
+  /** Reads the action carried by an account email link, if the current address is one. */
   parseAuthUrl(): {
     isOAuthCallback: boolean
     isRecovery: boolean
     isSignupConfirmation: boolean
-    isExpiredOtp: boolean
-    hasError: boolean
-    errorMessage: string | null
-    errorCode: string | null
-    targetRoute: string
+    code: string | null
   } {
     if (typeof window === 'undefined') {
-      return {
-        isOAuthCallback: false,
-        isRecovery: false,
-        isSignupConfirmation: false,
-        isExpiredOtp: false,
-        hasError: false,
-        errorMessage: null,
-        errorCode: null,
-        targetRoute: 'dashboard',
-      }
+      return { isOAuthCallback: false, isRecovery: false, isSignupConfirmation: false, code: null }
     }
-
-    const pathname = window.location.pathname
-    const searchParams = new URLSearchParams(window.location.search)
-    const mode = searchParams.get('mode') || searchParams.get('type')
-    const isCallbackPath = pathname === '/auth/callback' || pathname.startsWith('/auth/callback')
-    const isRecovery =
-      mode === 'resetPassword' ||
-      mode === 'recovery' ||
-      (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('prbuilder_auth_mode') === 'recovery')
-    const isSignupConfirmation = mode === 'verifyEmail' || mode === 'signup'
-
-    let rawTarget = searchParams.get('redirect') || ''
-    if (!rawTarget) {
-      try {
-        rawTarget = localStorage.getItem('prbuilder_auth_redirect') || 'dashboard'
-      } catch {
-        rawTarget = 'dashboard'
-      }
-    }
-
+    const params = new URLSearchParams(window.location.search)
+    const code = params.get('oobCode')
+    const mode = code ? params.get('mode') : null
     return {
-      isOAuthCallback: isCallbackPath,
-      isRecovery,
-      isSignupConfirmation,
-      isExpiredOtp: false,
-      hasError: false,
-      errorMessage: null,
-      errorCode: null,
-      targetRoute: validateRedirectRoute(rawTarget),
+      isOAuthCallback: window.location.pathname.startsWith('/auth/callback'),
+      isRecovery: mode === 'resetPassword',
+      isSignupConfirmation: mode === 'verifyEmail',
+      code,
     }
   },
 
@@ -437,11 +474,7 @@ export const authService = {
       await auth.authStateReady()
       const fbUser = auth.currentUser
       if (!fbUser) return { session: null, error: null }
-      const token = await fbUser.getIdToken()
-      return {
-        session: { user: toAppUser(fbUser), access_token: token },
-        error: null,
-      }
+      return { session: { user: toAppUser(fbUser) }, error: null }
     } catch (err) {
       return { session: null, error: mapFirebaseAuthError(err) }
     }
@@ -467,13 +500,12 @@ export const authService = {
     }
 
     let previousUid: string | null = null
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
       if (fbUser) {
-        const token = await fbUser.getIdToken().catch(() => '')
         const appUser = toAppUser(fbUser)
         const event = previousUid ? 'TOKEN_REFRESHED' : 'SIGNED_IN'
         previousUid = fbUser.uid
-        callback(event, { user: appUser, access_token: token })
+        callback(event, { user: appUser })
       } else {
         const event = previousUid ? 'SIGNED_OUT' : 'INITIAL_SESSION'
         previousUid = null

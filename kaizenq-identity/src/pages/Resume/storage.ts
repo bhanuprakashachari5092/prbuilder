@@ -21,48 +21,51 @@ export function checkStorageAvailable(): boolean {
   }
 }
 
-export function loadResumeDraft(): { data: ResumeData; isSample: boolean } {
+/** Fills in anything an older saved copy is missing, so the editor never meets a gap. */
+export function completeResume(parsed: Partial<ResumeData>): ResumeData {
+  return {
+    ...DEFAULT_EMPTY_RESUME,
+    ...parsed,
+    personalInfo: {
+      ...DEFAULT_EMPTY_RESUME.personalInfo,
+      ...parsed.personalInfo,
+    },
+    skills: {
+      ...DEFAULT_EMPTY_RESUME.skills,
+      ...parsed.skills,
+    },
+    additional: {
+      ...DEFAULT_EMPTY_RESUME.additional,
+      ...parsed.additional,
+    },
+    visibleSections: {
+      ...DEFAULT_EMPTY_RESUME.visibleSections,
+      ...parsed.visibleSections,
+    },
+  }
+}
+
+export function loadResumeDraft(): { data: ResumeData; exists: boolean } {
   if (!checkStorageAvailable()) {
-    return { data: DEFAULT_EMPTY_RESUME, isSample: false }
+    return { data: DEFAULT_EMPTY_RESUME, exists: false }
   }
 
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) {
       // Clean blank resume by default - sample content available only on explicit user request
-      return { data: DEFAULT_EMPTY_RESUME, isSample: false }
+      return { data: DEFAULT_EMPTY_RESUME, exists: false }
     }
 
     const parsed = JSON.parse(raw) as Partial<ResumeData>
     if (parsed && typeof parsed === 'object' && parsed.personalInfo) {
-      // Safely merge with default structure to prevent missing-property errors
-      const merged: ResumeData = {
-        ...DEFAULT_EMPTY_RESUME,
-        ...parsed,
-        personalInfo: {
-          ...DEFAULT_EMPTY_RESUME.personalInfo,
-          ...parsed.personalInfo,
-        },
-        skills: {
-          ...DEFAULT_EMPTY_RESUME.skills,
-          ...parsed.skills,
-        },
-        additional: {
-          ...DEFAULT_EMPTY_RESUME.additional,
-          ...parsed.additional,
-        },
-        visibleSections: {
-          ...DEFAULT_EMPTY_RESUME.visibleSections,
-          ...parsed.visibleSections,
-        },
-      }
-      return { data: merged, isSample: false }
+      return { data: completeResume(parsed), exists: true }
     }
   } catch (err) {
     console.warn('Failed to parse saved resume draft from localStorage:', err)
   }
 
-  return { data: DEFAULT_EMPTY_RESUME, isSample: false }
+  return { data: DEFAULT_EMPTY_RESUME, exists: false }
 }
 
 export function saveResumeDraft(data: ResumeData): boolean {
@@ -89,4 +92,15 @@ export function clearResumeDraft(): boolean {
   } catch {
     return false
   }
+}
+
+/** True once the person has entered something of their own, beyond the name and email we fill in. */
+export function resumeHasContent(data: ResumeData): boolean {
+  const { title, phone, location, linkedinUrl, githubUrl, portfolioUrl, summary } = data.personalInfo
+  return (
+    [title, phone, location, linkedinUrl, githubUrl, portfolioUrl, summary].some((v) => v?.trim()) ||
+    [data.education, data.projects, data.experience, data.certifications, ...Object.values(data.skills), ...Object.values(data.additional)].some(
+      (list) => list?.length > 0,
+    )
+  )
 }

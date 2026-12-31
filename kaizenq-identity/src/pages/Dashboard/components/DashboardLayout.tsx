@@ -1,54 +1,32 @@
 import React, { useState } from 'react'
 import { DashboardSidebar } from './DashboardSidebar.tsx'
 import { DashboardHeader } from './DashboardHeader.tsx'
-import type { DashboardTab, DemoStudentData, DemoNotification } from '../types.ts'
+import { VerifyEmailBanner } from '../../../components/auth/VerifyEmailBanner.tsx'
+import type { DashboardTab } from '../types.ts'
 
 export interface DashboardLayoutProps {
   children: React.ReactNode
   activeTab: DashboardTab
-  student: DemoStudentData
-  notifications: DemoNotification[]
   onSelectTab: (tab: DashboardTab) => void
-  onExitToHome?: () => void
+  onExitToHome: () => void
 }
 
-export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
-  children,
-  activeTab,
-  student,
-  notifications,
-  onSelectTab,
-  onExitToHome,
-}) => {
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false)
+export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children, activeTab, onSelectTab, onExitToHome }) => {
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] text-[#111827] flex">
-      {/* 1. Sidebar Navigation */}
+    <div className="min-h-screen bg-[#F6F9FE] text-[#111827]">
       <DashboardSidebar
         activeTab={activeTab}
         onSelectTab={onSelectTab}
         onExitToHome={onExitToHome}
-        isOpenMobile={isMobileSidebarOpen}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
+        isOpenMobile={isMenuOpen}
+        onCloseMobile={() => setIsMenuOpen(false)}
       />
-
-      {/* 2. Main Content View Area */}
-      <div className="flex-1 flex flex-col md:pl-60 lg:pl-64 min-w-0">
-        {/* Sticky Top Header */}
-        <DashboardHeader
-          activeTab={activeTab}
-          student={student}
-          notifications={notifications}
-          onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
-          onExitToHome={onExitToHome}
-          onSelectTab={onSelectTab}
-        />
-
-        {/* Dynamic Page Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 space-y-8 max-w-7xl mx-auto w-full">
-          {children}
-        </main>
+      <div className="lg:pl-56">
+        <DashboardHeader onOpenMenu={() => setIsMenuOpen(true)} onOpenProfile={() => onSelectTab('profile')} />
+        <VerifyEmailBanner />
+        <main className="mx-auto w-full max-w-5xl px-4 sm:px-6 py-6 sm:py-8">{children}</main>
       </div>
     </div>
   )

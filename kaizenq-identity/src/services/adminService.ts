@@ -10,6 +10,7 @@ import {
   where,
 } from 'firebase/firestore'
 import { auth, db, isFirebaseConfigured } from '../lib/firebase.ts'
+import { ADMIN_EMAIL } from '../lib/admin.ts'
 import type {
   Json,
   AnalyticsEventInsert,
@@ -325,7 +326,7 @@ export const DEFAULT_INITIAL_AUDIT_LOGS: AdminAuditLogItem[] = [
   {
     id: 'log-init-01',
     adminId: 'system-admin',
-    adminEmail: 'admin@gmail.com',
+    adminEmail: ADMIN_EMAIL,
     adminName: 'Platform Administrator',
     action: 'pricing_catalog_synchronized',
     targetId: 'catalog:all_products',
@@ -340,7 +341,7 @@ export const DEFAULT_INITIAL_AUDIT_LOGS: AdminAuditLogItem[] = [
   {
     id: 'log-init-02',
     adminId: 'system-admin',
-    adminEmail: 'bhanuprakashachari5092@gmail.com',
+    adminEmail: ADMIN_EMAIL,
     adminName: 'Platform Administrator',
     action: 'security_policy_enforced',
     targetId: 'rbac:audit_ledger',
@@ -355,7 +356,7 @@ export const DEFAULT_INITIAL_AUDIT_LOGS: AdminAuditLogItem[] = [
   {
     id: 'log-init-03',
     adminId: 'system-admin',
-    adminEmail: 'admin@gmail.com',
+    adminEmail: ADMIN_EMAIL,
     adminName: 'Platform Administrator',
     action: 'admin_session_authenticated',
     targetId: 'auth:session',
@@ -698,7 +699,8 @@ export const adminService = {
           email: String(r.email || 'private@workspace.internal'),
           headline: r.headline || null,
           avatarPath: r.avatar_path || null,
-          isAdmin: !!r.is_admin,
+          // Only the owner can load this list, so the signed-in account is the one admin
+          isAdmin: d.id === auth.currentUser?.uid,
           createdAt: String(r.created_at || new Date().toISOString()),
           updatedAt: String(r.updated_at || new Date().toISOString()),
           lastSignInAt: String(r.updated_at || new Date().toISOString()),
@@ -941,7 +943,7 @@ export const adminService = {
         return {
           id: d.id,
           adminId: String(log.admin_id || 'admin'),
-          adminEmail: String(log.admin_email || 'admin@gmail.com'),
+          adminEmail: String(log.admin_email || ADMIN_EMAIL),
           adminName: 'Platform Administrator',
           action: String(log.action || ''),
           targetId: log.target_id ? String(log.target_id) : null,
@@ -1031,7 +1033,7 @@ export const adminService = {
       if (isFirebaseConfigured()) {
         await addDoc(collection(db, 'admin_audit_logs'), {
           admin_id: auth.currentUser?.uid || 'current-admin',
-          admin_email: auth.currentUser?.email || 'admin@gmail.com',
+          admin_email: auth.currentUser?.email || ADMIN_EMAIL,
           action,
           target_id: targetId || '',
           target_type: targetType,
@@ -1047,7 +1049,7 @@ export const adminService = {
 
     appendLocalAuditLog({
       adminId: 'current-admin',
-      adminEmail: 'admin@gmail.com',
+      adminEmail: ADMIN_EMAIL,
       adminName: 'Platform Administrator',
       action,
       targetType,
@@ -1155,26 +1157,6 @@ export const adminService = {
     } catch (err) {
       console.warn('Failed to query user assets:', err)
       return { data: { resumes: [], portfolios: [] }, error: err as Error }
-    }
-  },
-
-  /**
-   * Update user role (assign/revoke admin)
-   */
-  async updateUserRole(userId: string, isAdmin: boolean, reason: string): Promise<{ success: boolean; error: Error | null }> {
-    if (!isFirebaseConfigured()) {
-      return { success: false, error: new Error('Firebase is not configured.') }
-    }
-
-    try {
-      await updateDoc(doc(db, 'profiles', userId), {
-        is_admin: isAdmin,
-        updated_at: new Date().toISOString(),
-      })
-      await this.logAction('update_user_role', 'user', userId, 'success', { isAdmin, reason })
-      return { success: true, error: null }
-    } catch (err) {
-      return { success: false, error: err as Error }
     }
   },
 

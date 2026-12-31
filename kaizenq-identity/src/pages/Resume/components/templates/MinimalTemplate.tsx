@@ -60,7 +60,7 @@ export const MinimalTemplate: React.FC<MinimalTemplateProps> = ({ data }) => {
         className="text-center pb-5 mb-5 border-b"
         style={{ borderColor: customAccent }}
       >
-        <h1 className="text-3xl font-light tracking-tight text-gray-950 uppercase font-sans">
+        <h1 className="text-3xl font-light tracking-tight text-gray-950 uppercase">
           {personalInfo.fullName || 'Your Name'}
         </h1>
 
@@ -155,7 +155,7 @@ export const MinimalTemplate: React.FC<MinimalTemplateProps> = ({ data }) => {
               <div key={exp.id} className="text-xs sm:text-sm break-inside-avoid">
                 <div className="flex justify-between items-baseline">
                   <span className="font-semibold text-gray-950">{exp.role}</span>
-                  <span className="text-gray-500 font-mono text-[11px]">
+                  <span className="text-gray-500 text-[11px]">
                     {exp.startDate} – {exp.endDate || 'Present'}
                   </span>
                 </div>
@@ -235,7 +235,7 @@ export const MinimalTemplate: React.FC<MinimalTemplateProps> = ({ data }) => {
               <div key={edu.id} className="text-xs sm:text-sm">
                 <div className="flex justify-between items-baseline">
                   <span className="font-semibold text-gray-950">{edu.institution}</span>
-                  <span className="text-gray-500 font-mono text-[11px]">
+                  <span className="text-gray-500 text-[11px]">
                     {edu.startDate} – {edu.endDate || 'Present'}
                   </span>
                 </div>
@@ -245,7 +245,7 @@ export const MinimalTemplate: React.FC<MinimalTemplateProps> = ({ data }) => {
                     {edu.fieldOfStudy ? `, ${edu.fieldOfStudy}` : ''}
                   </span>
                   {edu.grade && (
-                    <span className="text-gray-500 font-mono text-[11px]">GPA: {edu.grade}</span>
+                    <span className="text-gray-500 text-[11px]">GPA: {edu.grade}</span>
                   )}
                 </div>
               </div>
@@ -302,7 +302,7 @@ export const MinimalTemplate: React.FC<MinimalTemplateProps> = ({ data }) => {
                   <strong className="font-semibold text-gray-950">{cert.name}</strong> — {cert.issuer}
                 </span>
                 {cert.issueDate && (
-                  <span className="text-gray-500 font-mono text-[11px]">{cert.issueDate}</span>
+                  <span className="text-gray-500 text-[11px]">{cert.issueDate}</span>
                 )}
               </li>
             ))}

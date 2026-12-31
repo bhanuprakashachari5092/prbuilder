@@ -12,14 +12,11 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (
-        request.auth.token.email == 'admin@gmail.com' ||
-        request.auth.token.email == 'bhanuprakashachari5092@gmail.com' ||
-        (
-          exists(/databases/$(database)/documents/profiles/$(request.auth.uid)) &&
-          get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.is_admin == true
-        )
-      );
+      // Only the owner, and only once Firebase has confirmed the address:
+      // anyone can sign up with an email they do not own.
+      return isSignedIn() &&
+        request.auth.token.email == 'bhanuprakashachari5092@gmail.com' &&
+        request.auth.token.email_verified == true;
     }
 
     function isValidProfile(data) {

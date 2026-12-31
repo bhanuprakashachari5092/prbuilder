@@ -17,12 +17,10 @@ export const Home: React.FC<HomeProps> = ({ onOpenAuth, onOpenBuilder }) => {
     <PageContainer
       onOpenAuth={onOpenAuth}
       onOpenBuilder={onOpenBuilder}
-      revealNavbarOnScroll={true}
+      fullBleedTop
     >
-      {/* 1. Hero Section (Two-column with layered ATS Resume & Portfolio interactive preview) */}
-      <Hero
-        onOpenBuilder={onOpenBuilder}
-      />
+      {/* 1. Hero Section (headline beside a live 3D resume and portfolio scene) */}
+      <Hero />
 
       {/* 2. Builder Showcase (Resume Builder & Portfolio Builder dual feature cards) */}
       <BuilderShowcase />
@@ -31,13 +29,10 @@ export const Home: React.FC<HomeProps> = ({ onOpenAuth, onOpenBuilder }) => {
       <FeatureSection />
 
       {/* 4. How It Works (Three-step linear progression) */}
-      <HowItWorksSection
-        onOpenBuilder={onOpenBuilder}
-        onOpenAuth={onOpenAuth}
-      />
+      <HowItWorksSection />
 
       {/* 5. Curated Templates Gallery */}
-      <TemplatesSection onSelectTemplate={() => onOpenBuilder?.()} />
+      <TemplatesSection />
 
       {/* 6. Closing Call to Action: "Make your next opportunity count." */}
       <CTASection onGetStarted={onOpenBuilder} />

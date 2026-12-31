@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react'
+import { useSteadyLoading } from '../../../hooks/useSteadyLoading.ts'
+import { ContentLoading } from '../../../components/ui/ContentLoading.tsx'
 import {
   CheckCircle2,
   Clock,
@@ -52,6 +54,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
   // Custom domain state
   const [domains, setDomains] = useState<DomainRow[]>([])
   const [loadingDomains, setLoadingDomains] = useState<boolean>(false)
+  const showDomainsLoading = useSteadyLoading(loadingDomains)
   const [newHostname, setNewHostname] = useState<string>('')
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [verifyingDomainId, setVerifyingDomainId] = useState<string | null>(null)
@@ -301,25 +304,13 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
   const hasEntitlement = isCustomDomainUnlocked() || hasAllAccessPass
 
   return (
-    <div className="space-y-8 animate-fadeIn">
+    <div className="space-y-5">
       {/* =========================================================================
           1. Connect My Own Domain Section (Primary User Feature)
          ========================================================================= */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-white border border-[#E2E8F0] shadow-xs relative overflow-hidden space-y-6">
+      <div className="p-5 rounded-2xl bg-white ring-1 ring-[#E2E8F0] relative overflow-hidden space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-xl bg-blue-50 text-[#2563EB] border border-[#BFDBFE]">
-                <Globe className="w-5 h-5" />
-              </span>
-              <h2 className="text-xl sm:text-2xl font-bold text-[#0F172A]">
-                Connect My Own Domain
-              </h2>
-            </div>
-            <p className="text-xs sm:text-sm text-[#64748B] mt-1.5 leading-relaxed max-w-2xl">
-              Connect a custom domain you already own (e.g. <code className="text-[#2563EB] bg-blue-50 px-1.5 py-0.5 rounded font-mono text-xs">example.com</code> or <code className="text-[#2563EB] bg-blue-50 px-1.5 py-0.5 rounded font-mono text-xs">portfolio.example.com</code>) to your published portfolio on the Netlify Edge Network with automated Let&apos;s Encrypt SSL.
-            </p>
-          </div>
+          <h2 className="text-base font-bold tracking-tight text-[#0F172A]">Your domains</h2>
 
           <div className="shrink-0 flex items-center gap-2">
             <span
@@ -361,16 +352,16 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
 
         {/* Pass Purchase Banner if unentitled */}
         {!hasEntitlement && (
-          <div className="p-4 rounded-2xl bg-gradient-to-r from-blue-50/80 to-indigo-50/60 border border-blue-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="p-4 rounded-2xl bg-[#DCE9FF] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-[#2563EB]" />
                 <span className="text-xs font-bold text-[#0F172A]">
-                  Custom Domain Pass or Pro All-Access Lifetime Pass Required
+                  This needs the Custom Domain Pass
                 </span>
               </div>
               <p className="text-xs text-[#475569] leading-relaxed">
-                Connect unlimited domain routing to your published portfolio. Pay once, use forever. Domain ownership must still be verified via DNS challenge.
+                Pay once and connect any domain you own. After adding it, you copy two settings into your domain provider.
               </p>
             </div>
             <Button
@@ -386,19 +377,19 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
 
         {/* Add Domain Form */}
         <form onSubmit={handleConnectDomain} className="space-y-3 pt-1">
-          <label className="text-xs font-bold text-[#0F172A] uppercase tracking-wider block">
-            Add New Custom Domain
+          <label className="text-xs font-bold text-[#0F172A]  block">
+            Add a domain
           </label>
           <div className="flex flex-col sm:flex-row gap-2.5 max-w-lg">
             <div className="relative flex-1">
-              <Globe className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+              <Globe className="w-4 h-4 text-[#475569] absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 required
                 value={newHostname}
                 onChange={(e) => setNewHostname(e.target.value)}
-                placeholder="e.g. rahulsharma.dev or portfolio.mybrand.com"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-xs sm:text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#2563EB] focus:bg-white"
+                placeholder="yourname.com"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] text-sm text-[#0F172A] placeholder-[#94A3B8] focus:outline-none focus:border-[#2563EB] focus:bg-white"
               />
             </div>
             <Button
@@ -412,29 +403,20 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
               Add Domain
             </Button>
           </div>
-          <p className="text-[11px] text-[#64748B]">
-            Apex domains (<code className="font-mono text-slate-700">example.com</code>) and subdomains (<code className="font-mono text-slate-700">portfolio.example.com</code>) are supported.
-          </p>
         </form>
 
         {/* Connected Domains List */}
         <div className="space-y-4 pt-2">
-          <h3 className="text-xs font-bold text-[#0F172A] uppercase tracking-wider">
-            Connected Domains ({domains.length})
+          <h3 className="text-xs font-bold text-[#0F172A] ">
+            Connected domains
           </h3>
 
-          {loadingDomains ? (
-            <div className="p-6 text-center rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0]">
-              <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-              <span className="text-xs text-[#64748B]">Loading domain records...</span>
-            </div>
+          {showDomainsLoading ? (
+            <ContentLoading label="Getting your domains..." className="min-h-56" />
           ) : domains.length === 0 ? (
             <div className="p-8 text-center rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
               <Globe className="w-8 h-8 text-[#94A3B8] mx-auto" />
-              <p className="text-xs font-medium text-[#0F172A]">No custom domains connected yet</p>
-              <p className="text-[11px] text-[#64748B] max-w-sm mx-auto">
-                Add your personal domain above to route traffic to your portfolio with automatic SSL provisioning.
-              </p>
+              <p className="text-xs font-medium text-[#0F172A]">No domain connected yet</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -462,7 +444,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E2E8F0]">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="text-base font-bold text-[#0F172A] font-mono">
+                          <span className="text-sm font-bold text-[#0F172A] font-mono">
                             {dom.hostname}
                           </span>
                           {isActive && isVerified ? (
@@ -477,7 +459,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                             </a>
                           ) : null}
                         </div>
-                        <div className="flex items-center gap-2 text-[11px] text-[#64748B]">
+                        <div className="flex items-center gap-2 text-[13px] text-[#475569]">
                           <span>{isApex ? 'Apex Domain' : 'Subdomain'}</span>
                           <span>•</span>
                           <span>Added {new Date(dom.created_at).toLocaleDateString()}</span>
@@ -504,7 +486,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                         ) : null}
 
                         {/* SSL Status Badge */}
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[13px] font-medium">
                           <ShieldCheck className="w-3 h-3 text-slate-500" />
                           <span>SSL: {dom.ssl_status || 'pending'}</span>
                         </span>
@@ -518,7 +500,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                           <Info className="w-4 h-4 text-amber-700 shrink-0" />
                           <span>Action Required: Add DNS Records</span>
                         </div>
-                        <p className="text-[11px] text-amber-800 leading-relaxed">
+                        <p className="text-[13px] text-amber-800 leading-relaxed">
                           Add the <strong>{isApex ? 'A record and TXT record' : 'CNAME record and TXT record'}</strong> below to your domain registrar (Cloudflare, Namecheap, GoDaddy, Google Domains, etc.). DNS changes typically propagate in 5 to 15 minutes.
                         </p>
                       </div>
@@ -527,24 +509,24 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                     {isFailed && dom.error_message && (
                       <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 space-y-1">
                         <span className="font-semibold block">DNS Propagation Issue:</span>
-                        <p className="text-[11px] leading-relaxed">{dom.error_message}</p>
+                        <p className="text-[13px] leading-relaxed">{dom.error_message}</p>
                       </div>
                     )}
 
                     {/* Required DNS Records Table */}
                     <div className="space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="font-bold text-[#0F172A] block uppercase tracking-wider text-[11px]">
+                        <span className="font-bold text-[#0F172A] block  text-[13px]">
                           Required DNS Records (Netlify Edge Network)
                         </span>
-                        <span className="text-[10px] text-[#64748B] font-mono">
+                        <span className="text-xs text-[#475569] font-mono">
                           TTL: 300 seconds (5 mins)
                         </span>
                       </div>
 
                       <div className="overflow-x-auto rounded-xl border border-[#CBD5E1] bg-white">
                         <table className="w-full text-left text-xs font-mono">
-                          <thead className="bg-[#F8FAFC] border-b border-[#CBD5E1] text-[#475569] text-[11px] uppercase">
+                          <thead className="bg-[#F8FAFC] border-b border-[#CBD5E1] text-[#475569] text-[13px] uppercase">
                             <tr>
                               <th className="px-3.5 py-2.5 font-bold">Type</th>
                               <th className="px-3.5 py-2.5 font-bold">Name / Host</th>
@@ -568,7 +550,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                                       <span className="font-semibold">{rec.host}</span>
                                       <button
                                         onClick={() => handleCopy(rec.host, hostKey)}
-                                        className="text-[#64748B] hover:text-[#2563EB] cursor-pointer"
+                                        className="text-[#475569] hover:text-[#2563EB] cursor-pointer"
                                         title="Copy Host"
                                       >
                                         {copiedKey === hostKey ? (
@@ -578,7 +560,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                                         )}
                                       </button>
                                     </div>
-                                    <span className="text-[10px] text-slate-400 block font-sans">
+                                    <span className="text-xs text-slate-400 block font-sans">
                                       {rec.name}
                                     </span>
                                   </td>
@@ -587,7 +569,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                                       <span className="truncate">{rec.value}</span>
                                       <button
                                         onClick={() => handleCopy(rec.value, valKey)}
-                                        className="text-[#64748B] hover:text-[#2563EB] cursor-pointer shrink-0"
+                                        className="text-[#475569] hover:text-[#2563EB] cursor-pointer shrink-0"
                                         title="Copy Value"
                                       >
                                         {copiedKey === valKey ? (
@@ -597,7 +579,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                                         )}
                                       </button>
                                     </div>
-                                    <span className="text-[10px] text-slate-400 block font-sans">
+                                    <span className="text-xs text-slate-400 block font-sans">
                                       {rec.purpose}
                                     </span>
                                   </td>
@@ -609,7 +591,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                                       variant="ghost"
                                       size="sm"
                                       onClick={() => handleCopy(rec.value, valKey)}
-                                      className="text-[11px] py-1 px-2 text-blue-600 hover:bg-blue-50"
+                                      className="text-[13px] py-1 px-2 text-blue-600 hover:bg-blue-50"
                                     >
                                       {copiedKey === valKey ? 'Copied' : 'Copy'}
                                     </Button>
@@ -624,7 +606,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
 
                     {/* Live DNS Diagnostic Output */}
                     {liveDns && (
-                      <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 text-[11px] space-y-1">
+                      <div className="p-3 rounded-xl bg-slate-100 border border-slate-200 text-[13px] space-y-1">
                         <div className="flex items-center justify-between font-semibold text-slate-800">
                           <span>Public DNS Check Result (Google DoH):</span>
                           <span
@@ -638,7 +620,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                           </span>
                         </div>
                         {liveDns.currentRecords.length > 0 && (
-                          <div className="text-slate-600 font-mono text-[10px] space-y-0.5 pt-1">
+                          <div className="text-slate-600 font-mono text-xs space-y-0.5 pt-1">
                             {liveDns.currentRecords.map((r, i) => (
                               <div key={i}>• {r}</div>
                             ))}
@@ -680,19 +662,19 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
 
                       {showDisconnectConfirm === dom.id ? (
                         <div className="flex items-center gap-2 bg-rose-50 border border-rose-200 px-3 py-1 rounded-xl">
-                          <span className="text-[11px] text-rose-700 font-medium">
+                          <span className="text-[13px] text-rose-700 font-medium">
                             Disconnect this domain?
                           </span>
                           <button
                             onClick={() => handleDisconnectDomain(dom.id, dom.hostname)}
                             disabled={disconnectingDomainId === dom.id}
-                            className="text-[11px] font-bold text-rose-700 hover:underline cursor-pointer"
+                            className="text-[13px] font-bold text-rose-700 hover:underline cursor-pointer"
                           >
                             {disconnectingDomainId === dom.id ? 'Disconnecting...' : 'Yes, Disconnect'}
                           </button>
                           <button
                             onClick={() => setShowDisconnectConfirm(null)}
-                            className="text-[11px] text-slate-500 hover:underline cursor-pointer ml-1"
+                            className="text-[13px] text-slate-500 hover:underline cursor-pointer ml-1"
                           >
                             Cancel
                           </button>
@@ -720,17 +702,17 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
       {/* =========================================================================
           2. Free .xyz Student Domain Claim Section (Runner/Winner Sponsorship)
          ========================================================================= */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-[#EFF6FF] via-white to-[#EEF2FF] border border-[#BFDBFE] shadow-xs relative overflow-hidden">
+      <div className="p-5 rounded-2xl bg-gradient-to-br from-[#EFF6FF] via-white to-[#EEF2FF] border border-[#BFDBFE] shadow-xs relative overflow-hidden">
         <div className="relative z-10 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="p-1.5 rounded-xl bg-white text-[#2563EB] border border-[#BFDBFE] shadow-xs">
                 <Sparkles className="w-4 h-4" />
               </span>
-              <h2 className="text-lg sm:text-xl font-bold text-[#111827]">
+              <h2 className="text-[15px] sm:text-xl font-bold text-[#111827]">
                 Free .xyz Domain Sponsorship
               </h2>
-              <span className="px-2 py-0.5 rounded-full bg-[#2563EB] text-white text-[10px] font-bold tracking-wide uppercase">
+              <span className="px-2 py-0.5 rounded-full bg-[#2563EB] text-white text-xs font-bold tracking-wide uppercase">
                 Runners & Winners Exclusive
               </span>
             </div>
@@ -778,7 +760,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
             )}
           </div>
 
-          <p className="text-xs sm:text-sm text-[#64748B] max-w-2xl leading-relaxed">
+          <p className="text-sm text-[#475569] max-w-2xl leading-relaxed">
             Through the official Gen.xyz sponsorship program, registered event runners and winners
             are eligible for one sponsored <span className="font-semibold text-[#111827]">.xyz</span> personal
             portfolio domain. Allocations are strictly limited to 300 sponsored domains.
@@ -788,7 +770,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
           {loadingEligibility ? (
             <div className="p-6 text-center bg-white rounded-2xl border border-[#E2E8F0]">
               <div className="w-6 h-6 border-2 border-[#2563EB] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-              <p className="text-xs text-[#64748B]">Verifying event runner/winner eligibility...</p>
+              <p className="text-xs text-[#475569]">Verifying event runner/winner eligibility...</p>
             </div>
           ) : !eligibility?.is_eligible ? (
             /* STATE A: NOT ELIGIBLE */
@@ -802,17 +784,17 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                     <h3 className="text-sm font-bold text-[#111827]">
                       Runner & Winner Sponsorship Status: Not Eligible
                     </h3>
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-slate-100 text-[#64748B]">
+                    <span className="px-2 py-0.5 rounded text-xs font-bold uppercase bg-slate-100 text-[#475569]">
                       Restricted
                     </span>
                   </div>
-                  <p className="text-xs text-[#64748B] leading-relaxed">
+                  <p className="text-xs text-[#475569] leading-relaxed">
                     This domain sponsorship program is exclusively available to verified event
                     Runners and event Winners. Your logged-in account email (
                     <strong className="text-[#111827] font-mono">{user?.email}</strong>) is not
                     registered on the official event roster.
                   </p>
-                  <p className="text-xs text-[#64748B] leading-relaxed pt-1">
+                  <p className="text-xs text-[#475569] leading-relaxed pt-1">
                     If you participated or won in an official KaizenQ hackathon or partner codefest,
                     please reach out to your event coordinator to have your verified email added to the
                     administrator roster.
@@ -824,7 +806,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
             /* STATE B: CLAIM EXISTS */
             <div className="p-6 rounded-2xl bg-white border border-[#E2E8F0] shadow-xs space-y-4">
               <div className="flex items-center justify-between pb-3 border-b border-[#E2E8F0]">
-                <span className="text-xs font-bold text-[#64748B] uppercase tracking-wider">
+                <span className="text-xs font-bold text-[#475569] ">
                   Your Sponsored .xyz Claim
                 </span>
                 <span className="text-xs font-mono font-bold text-[#2563EB]">
@@ -835,7 +817,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
               {myClaim.status === 'registered' && (
                 <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-900 space-y-2">
                   <p className="font-semibold">Registrar Setup Complete!</p>
-                  <p className="text-[11px] leading-relaxed">
+                  <p className="text-[13px] leading-relaxed">
                     Your domain has been booked. Click below to verify DNS connection.
                   </p>
                   <Button
@@ -873,7 +855,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2E8F0]">
                 <div className="flex items-center gap-2">
                   <span
-                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold  ${
                       eligibility?.category === 'winner'
                         ? 'bg-amber-100 text-amber-800'
                         : 'bg-indigo-100 text-indigo-800'
@@ -887,7 +869,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                     <span>Verified Event {eligibility?.category}</span>
                   </span>
                   {eligibility?.event_reference && (
-                    <span className="text-xs text-[#64748B]">
+                    <span className="text-xs text-[#475569]">
                       • {eligibility.event_reference}
                     </span>
                   )}
@@ -899,7 +881,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
               </div>
 
               <div className="space-y-3">
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#475569]">
                   Welcome, <strong className="text-[#111827]">{eligibility?.student_name}</strong>! As an
                   official event {eligibility?.category}, you are entitled to claim 1 sponsored personal
                   .xyz domain.
@@ -910,7 +892,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                   className="flex flex-col sm:flex-row gap-2.5 max-w-lg"
                 >
                   <div className="relative flex-1">
-                    <Globe className="w-4 h-4 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+                    <Globe className="w-4 h-4 text-[#475569] absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
                       type="text"
                       required
@@ -919,7 +901,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                         setClaimHandle(e.target.value.toLowerCase().replace(/\s+/g, '-'))
                       }
                       placeholder="e.g. rahul-dev or yourname"
-                      className="w-full pl-9 pr-14 py-2.5 rounded-xl bg-white border border-[#BFDBFE] text-xs sm:text-sm text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#2563EB] shadow-xs"
+                      className="w-full pl-9 pr-14 py-2.5 rounded-xl bg-white border border-[#BFDBFE] text-sm text-[#111827] placeholder-[#94A3B8] focus:outline-none focus:border-[#2563EB] shadow-xs"
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-[#2563EB]">
                       .xyz
@@ -939,7 +921,7 @@ export const DomainView: React.FC<DomainViewProps> = ({ student: _student }) => 
                 </form>
 
                 {claimHandle && (
-                  <p className="text-xs text-[#64748B] flex items-center gap-1.5">
+                  <p className="text-xs text-[#475569] flex items-center gap-1.5">
                     <span>Requested domain:</span>
                     <span className="font-mono font-semibold text-[#2563EB]">
                       {claimHandle.endsWith('.xyz') ? claimHandle : `${claimHandle}.xyz`}

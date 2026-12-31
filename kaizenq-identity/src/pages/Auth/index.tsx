@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react'
+import React, { useState, useMemo, useEffect, useId, useRef } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import {
   Mail,
@@ -9,10 +9,8 @@ import {
   Lock,
   User,
   AlertCircle,
-  Info,
   Eye,
   EyeOff,
-  ShieldCheck,
   CheckCircle2,
   RefreshCw,
 } from 'lucide-react'
@@ -57,32 +55,50 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   const { targetRouteAfterAuth } = useApp()
-  const { user } = useAuth()
+  const { refreshUser } = useAuth()
+  const fieldId = useId()
+  const [resetEmail, setResetEmail] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [googleLoading, setGoogleLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
-  const [isVerificationPending, setIsVerificationPending] = useState(false)
-  const [isExpiredLink, setIsExpiredLink] = useState(false)
 
   const isConfigured = isFirebaseConfigured()
 
-  // Detect recovery mode or expired links from URL hash/params or persistent session flag
+  // Handle the link from a password reset or verification email. Each link works once.
+  const resetCode = useRef<string | null>(null)
+  const linkHandled = useRef(false)
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const parsedAuth = authService.parseAuthUrl()
-      const isRecoverySession = sessionStorage.getItem('prbuilder_auth_mode') === 'recovery'
-      if (parsedAuth.isExpiredOtp) {
-        setIsExpiredLink(true)
-        setErrorMsg('This verification or password reset link has expired or has already been used. Please request a new one below.')
-      } else if (parsedAuth.isRecovery || isRecoverySession) {
-        setMode('recovery')
-      } else if (parsedAuth.isSignupConfirmation) {
-        setSuccessMsg('Your email has been confirmed successfully! You can now sign in to your workspace.')
-        setMode('signin')
+    if (linkHandled.current) return
+    const { isRecovery, isSignupConfirmation, code } = authService.parseAuthUrl()
+    if (!code || !(isRecovery || isSignupConfirmation)) return
+    linkHandled.current = true
+    // Keep the one-time code out of the address bar and history
+    window.history.replaceState({}, '', '/auth')
+
+    const handleLink = async () => {
+      if (isRecovery) {
+        resetCode.current = code
+        const { email: account, error } = await authService.checkResetCode(code)
+        if (error) {
+          setErrorMsg(error.message)
+          setMode('forgot')
+        } else {
+          setResetEmail(account || '')
+        }
+      } else {
+        const { error } = await authService.verifyEmail(code)
+        if (error) {
+          setErrorMsg('This verification link has expired or was already used. If your email is still unverified, sign in and send a new link from your dashboard.')
+        } else {
+          setNotice('Your email is verified. You can sign in now.')
+          await refreshUser()
+        }
       }
     }
-  }, [setMode])
+    handleLink()
+  }, [setMode, refreshUser])
 
   // Calculate Password Strength for profile creation and recovery
   const passwordStrength = useMemo(() => {
@@ -99,27 +115,9 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
     return { score: 100, label: 'Strong', color: 'bg-emerald-500' }
   }, [password])
 
-  const handleContinueLocal = () => {
+  const finish = () => {
     onSuccess?.()
     onClose?.()
-  }
-
-  const handleResendVerification = async () => {
-    if (!email) {
-      setErrorMsg('Please provide your email to resend verification.')
-      return
-    }
-    setLoading(true)
-    setErrorMsg(null)
-    try {
-      const { error } = await authService.resendVerificationEmail(email)
-      if (error) throw error
-      setSuccessMsg('A new verification email has been sent. Please check your inbox.')
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to resend verification email.')
-    } finally {
-      setLoading(false)
-    }
   }
 
   const handleGoogleSignIn = async () => {
@@ -130,13 +128,10 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
       const { user: signedInUser, error } = await authService.signInWithGoogle({ targetRoute: target })
       if (error) throw error
       if (signedInUser) {
-        onSuccess?.()
-        onClose?.()
+        finish()
       }
     } catch (err: unknown) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Google sign-in is not configured on this Firebase project.',
-      )
+      setErrorMsg(err instanceof Error ? err.message : 'Google sign-in did not work. Please try again.')
     } finally {
       setGoogleLoading(false)
     }
@@ -148,7 +143,7 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
 
     setErrorMsg(null)
     setSuccessMsg(null)
-    setIsExpiredLink(false)
+    setNotice(null)
 
     // Basic email format validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -159,13 +154,8 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
       }
     }
 
-    // Handle local offline mode
     if (!isConfigured) {
-      setSuccessMsg('Local sandbox session activated.')
-      setTimeout(() => {
-        onSuccess?.()
-        onClose?.()
-      }, 800)
+      setErrorMsg('Sign-in is not set up on this site yet.')
       return
     }
 
@@ -174,116 +164,73 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
     try {
       if (mode === 'signup') {
         if (!displayName.trim()) {
-          setErrorMsg('Please enter your full name or display identity.')
-          setLoading(false)
+          setErrorMsg('Please enter your full name.')
           return
         }
         if (password.length < 6) {
           setErrorMsg('Password must be at least 6 characters long.')
-          setLoading(false)
           return
         }
         if (password !== confirmPassword) {
           setErrorMsg('Passwords do not match. Please verify your password.')
-          setLoading(false)
           return
         }
 
-        const { data, error } = await authService.signUp(email.trim(), password, displayName.trim())
+        const { error } = await authService.signUp(email.trim(), password, displayName.trim())
         if (error) {
           setErrorMsg(error.message)
-          setLoading(false)
           return
         }
-
-        if (data?.session) {
-          setSuccessMsg('Student identity account created successfully!')
-          setTimeout(() => {
-            onSuccess?.()
-            onClose?.()
-          }, 1000)
-        } else {
-          setIsVerificationPending(true)
-          setSuccessMsg('Account created! Please check your email for the confirmation link.')
-        }
+        finish()
       } else if (mode === 'signin') {
         if (!password) {
           setErrorMsg('Please enter your account password.')
-          setLoading(false)
           return
         }
 
         const { error } = await authService.signIn(email.trim(), password)
         if (error) {
-          if (
-            error.message.toLowerCase().includes('not confirmed') ||
-            error.message.toLowerCase().includes('email not confirmed')
-          ) {
-            setIsVerificationPending(true)
-            setErrorMsg('Your email address has not been verified yet. Check your inbox or click below to resend confirmation.')
-          } else if (
-            error.message.toLowerCase().includes('invalid login credentials') ||
-            error.message.toLowerCase().includes('invalid credentials')
-          ) {
-            setErrorMsg('Invalid email or password. Please verify your credentials and try again.')
-          } else {
-            setErrorMsg(error.message)
-          }
-          setLoading(false)
+          setErrorMsg(error.message)
           return
         }
-
-        const isAdminEmail =
-          email.trim().toLowerCase() === 'admin@gmail.com' ||
-          email.trim().toLowerCase() === 'bhanuprakashachari5092@gmail.com'
-
-        setSuccessMsg(
-          isAdminEmail
-            ? 'Signed in as Administrator! Routing to Admin Console...'
-            : 'Signed in successfully!',
-        )
-        setTimeout(() => {
-          onSuccess?.()
-          onClose?.()
-        }, 800)
+        finish()
       } else if (mode === 'forgot') {
         const { error } = await authService.resetPassword(email.trim())
         if (error) {
           setErrorMsg(error.message)
-          setLoading(false)
           return
         }
-        setSuccessMsg('Password reset link sent! Check your inbox.')
+        setSuccessMsg(`If ${email.trim()} has an account, a reset link is on its way.`)
       } else if (mode === 'recovery') {
         if (password.length < 6) {
           setErrorMsg('New password must be at least 6 characters long.')
-          setLoading(false)
           return
         }
         if (password !== confirmPassword) {
           setErrorMsg('Passwords do not match. Please verify your password.')
-          setLoading(false)
           return
         }
 
-        const { error } = await authService.updatePassword(password)
+        if (!resetCode.current) {
+          setErrorMsg('Open the link in your password reset email to choose a new password.')
+          return
+        }
+        const { error } = await authService.completePasswordReset(resetCode.current, password)
         if (error) {
           setErrorMsg(error.message)
-          setLoading(false)
           return
         }
+        resetCode.current = null
 
-        try {
-          sessionStorage.removeItem('prbuilder_auth_mode')
-        } catch {
-          // ignore
+        const { error: signInError } = await authService.signIn(resetEmail, password)
+        if (signInError) {
+          setNotice('Your password is changed. Sign in with the new one.')
+          setPassword('')
+          setConfirmPassword('')
+          setMode('signin')
+          return
         }
-
-        setSuccessMsg('Password updated successfully! Routing to your workspace...')
-        setTimeout(() => {
-          onSuccess?.()
-          onClose?.()
-        }, 900)
+        finish()
       }
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'An unexpected authentication error occurred.')
@@ -298,7 +245,7 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
     <div className={isSingleCol ? 'w-full' : 'grid grid-cols-1 lg:grid-cols-12 gap-0'}>
       {/* LEFT COLUMN: 3D Perspective Browser Iframes & Live Mockups (Visible on Desktop for Sign In & Sign Up) */}
       {!isSingleCol && (
-        <div className="hidden lg:block lg:col-span-6 p-6 xl:p-8 bg-gradient-to-b from-slate-950 to-slate-900 border-r border-slate-800/80">
+        <div className="hidden lg:block lg:col-span-6">
           <ThreeDPreviewFrames />
         </div>
       )}
@@ -310,9 +257,6 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
           <div className="text-center sm:text-left mb-6">
             <div className="flex items-center justify-between mb-3">
               <PRLogo size="md" />
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-[11px] font-semibold text-blue-600 dark:text-blue-400">
-                <ShieldCheck className="w-3.5 h-3.5" /> Identity &amp; Auth
-              </span>
             </div>
 
             {mode === 'forgot' && !successMsg && (
@@ -332,21 +276,21 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
 
             <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
               {mode === 'signup'
-                ? 'Create Your Student Identity'
+                ? 'Create your account'
                 : mode === 'signin'
-                ? 'Welcome Back, Builder'
+                ? 'Welcome back'
                 : mode === 'recovery'
-                ? 'Set New Account Password'
-                : 'Reset Account Password'}
+                ? 'Choose a new password'
+                : 'Reset your password'}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
               {mode === 'signup'
-                ? 'Build an ATS-optimized resume, interactive portfolio, and personal domain.'
+                ? 'Build an ATS-friendly resume and a portfolio with its own link.'
                 : mode === 'signin'
-                ? 'Sign in to access your cloud workspace, personal domain, and telemetry.'
+                ? 'Sign in to open your resume and portfolio.'
                 : mode === 'recovery'
-                ? `Choose a strong new password for ${user?.email || 'your PR Builder account'}.`
-                : 'Enter your account email to receive secure recovery instructions.'}
+                ? `This will be the new password for ${resetEmail || 'your account'}.`
+                : 'Enter your account email and we will send you a reset link.'}
             </p>
           </div>
 
@@ -394,7 +338,7 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
                     transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }}
                   />
                 )}
-                <span className="relative z-10">Create Profile</span>
+                <span className="relative z-10">Create Account</span>
               </button>
             </div>
           )}
@@ -449,25 +393,14 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
             </div>
           )}
 
-          {/* Sandbox notice when Firebase is offline */}
-          {!isConfigured && (
-            <div className="mb-4 p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-xs text-slate-600 dark:text-slate-300 space-y-2">
-              <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400 font-semibold">
-                <Info className="w-4 h-4 shrink-0" />
-                <span>Local Sandbox Mode Active</span>
-              </div>
-              <p className="text-[11px] leading-relaxed">
-                Cloud database is unconfigured. All portfolio and ATS resume builders work offline with instant local storage.
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleContinueLocal}
-                className="w-full text-xs"
-              >
-                Continue in Sandbox
-              </Button>
-            </div>
+          {notice && (
+            <p
+              role="status"
+              className="mb-4 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-medium text-emerald-800 flex items-start gap-2.5"
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+              {notice}
+            </p>
           )}
 
           {/* Error Alert */}
@@ -477,55 +410,14 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
                 initial={{ opacity: 0, y: -8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
-                className="mb-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs text-rose-700 dark:text-rose-300 space-y-2.5"
+                role="alert"
+                className="mb-4 p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-sm text-rose-700 dark:text-rose-300"
               >
                 <div className="flex items-start gap-2.5">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600 dark:text-rose-400" />
                   <div className="leading-relaxed font-medium">{errorMsg}</div>
                 </div>
 
-                {/* Instant Recovery Actions for Expired Links */}
-                {isExpiredLink && (
-                  <div className="pt-1 flex flex-wrap gap-2 border-t border-rose-200/60 dark:border-rose-900/60">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setErrorMsg(null)
-                        setIsExpiredLink(false)
-                        setMode('forgot')
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-rose-100 dark:bg-rose-900/40 hover:bg-rose-200 text-rose-800 dark:text-rose-200 font-semibold text-[11px] transition cursor-pointer"
-                    >
-                      Request Password Reset
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setErrorMsg(null)
-                        setIsExpiredLink(false)
-                        handleResendVerification()
-                      }}
-                      className="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 font-semibold text-[11px] transition cursor-pointer"
-                    >
-                      Resend Verification Email
-                    </button>
-                  </div>
-                )}
-
-                {/* Action to Resend Verification Email when unconfirmed in Sign In */}
-                {isVerificationPending && mode === 'signin' && !isExpiredLink && (
-                  <div className="pt-1 border-t border-rose-200/60 dark:border-rose-900/60">
-                    <button
-                      type="button"
-                      onClick={handleResendVerification}
-                      disabled={loading}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold text-[11px] transition shadow-xs cursor-pointer disabled:opacity-50"
-                    >
-                      <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-                      <span>Resend Verification Email</span>
-                    </button>
-                  </div>
-                )}
               </motion.div>
             )}
           </AnimatePresence>
@@ -542,33 +434,14 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
               </div>
               <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">{successMsg}</p>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                {mode === 'forgot'
-                  ? 'Follow the instructions in the email to set a new password.'
-                  : mode === 'signup' && isVerificationPending
-                  ? 'Did not receive the email? Check spam or click resend below.'
-                  : 'Routing to your student workspace...'}
+                Follow the instructions in the email to set a new password.
               </p>
-
-              {isVerificationPending && (
-                <div className="pt-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleResendVerification}
-                    isLoading={loading}
-                    leftIcon={<RefreshCw className="w-3.5 h-3.5" />}
-                    className="text-xs mx-auto"
-                  >
-                    Resend Verification Email
-                  </Button>
-                </div>
-              )}
 
               {mode === 'forgot' && (
                 <div className="space-y-4 pt-2 text-center max-w-sm mx-auto">
                   <div className="p-3.5 rounded-xl bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/70 text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed text-left">
                     <p className="font-semibold text-blue-900 dark:text-blue-300 mb-1 flex items-center gap-1.5">
-                      <Info className="w-3.5 h-3.5 shrink-0" /> Didn't see the email?
+                      Didn't see the email?
                     </p>
                     <ul className="list-disc list-inside space-y-0.5 text-slate-600 dark:text-slate-400">
                       <li>Check your <strong>Spam</strong> or <strong>Promotions</strong> folder.</li>
@@ -615,12 +488,14 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
                   animate={{ opacity: 1, height: 'auto' }}
                   exit={{ opacity: 0, height: 0 }}
                 >
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Full Name / Display Identity
+                  <label htmlFor={`${fieldId}-name`} className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Full Name
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
+                      id={`${fieldId}-name`}
+                      autoComplete="name"
                       type="text"
                       required
                       value={displayName}
@@ -635,12 +510,14 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
               {/* Email Address (Hidden in Recovery mode) */}
               {mode !== 'recovery' && (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                    Account Email
+                  <label htmlFor={`${fieldId}-email`} className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Email
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
+                      id={`${fieldId}-email`}
+                      autoComplete="email"
                       type="email"
                       required
                       value={email}
@@ -656,7 +533,7 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
               {mode !== 'forgot' && (
                 <div>
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <label htmlFor={`${fieldId}-password`} className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                       {mode === 'recovery' ? 'New Password' : 'Password'}
                     </label>
                     {mode === 'signin' && (
@@ -675,6 +552,8 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
+                      id={`${fieldId}-password`}
+                      autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                       type={showPassword ? 'text' : 'password'}
                       required
                       minLength={6}
@@ -728,7 +607,7 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
                   exit={{ opacity: 0, height: 0 }}
                 >
                   <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <label htmlFor={`${fieldId}-confirm`} className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
                       Confirm {mode === 'recovery' ? 'New Password' : 'Password'}
                     </label>
                     {confirmPassword.length > 0 && (
@@ -750,6 +629,8 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
                   <div className="relative">
                     <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                     <input
+                      id={`${fieldId}-confirm`}
+                      autoComplete="new-password"
                       type={showConfirmPassword ? 'text' : 'password'}
                       required
                       minLength={6}
@@ -787,11 +668,11 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
                   className="py-2.5 font-semibold text-sm shadow-sm bg-blue-600 hover:bg-blue-700 text-white"
                 >
                   {mode === 'signup'
-                    ? 'Create Student Identity'
+                    ? 'Create Account'
                     : mode === 'signin'
-                    ? 'Sign In to Workspace'
+                    ? 'Sign In'
                     : mode === 'recovery'
-                    ? 'Update Password & Enter Workspace'
+                    ? 'Save New Password'
                     : 'Send Password Reset Link'}
                 </Button>
               </div>
@@ -873,39 +754,48 @@ export const AuthCardContent: React.FC<AuthCardContentProps> = ({
   )
 }
 
-export const AuthModal: React.FC<AuthModalProps> = ({
-  isOpen,
+const AuthDialog: React.FC<Omit<AuthModalProps, 'isOpen'>> = ({
   onClose,
   initialMode = 'signup',
   onSuccess,
 }) => {
-  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'recovery'>(() => {
-    if (typeof window !== 'undefined') {
-      const parsed = authService.parseAuthUrl()
-      const isRecoverySession = sessionStorage.getItem('prbuilder_auth_mode') === 'recovery'
-      if (parsed.isRecovery || isRecoverySession) {
-        return 'recovery'
-      }
-    }
-    return initialMode
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'recovery'>(initialMode)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(onClose)
+  useEffect(() => {
+    closeRef.current = onClose
   })
 
-  if (!isOpen) return null
+  // Behaves as a proper dialog: takes focus, closes with Escape, holds the page behind it still
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    dialogRef.current?.focus()
+    const { overflow } = document.body.style
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeRef.current()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = overflow
+      opener?.focus?.()
+    }
+  }, [])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/70 backdrop-blur-xl overflow-y-auto">
-      {/* Background Ambient Glow */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-600/20 rounded-full blur-[128px]" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-600/20 rounded-full blur-[128px]" />
-      </div>
-
+    <div className="fixed inset-0 z-50 flex justify-center p-3 sm:p-5 bg-slate-950/70 overflow-y-auto animate-fade-in">
       <motion.div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Sign in or create an account"
+        tabIndex={-1}
         initial={{ opacity: 0, scale: 0.94, y: 15 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.94, y: 15 }}
-        transition={{ type: 'spring', duration: 0.5, bounce: 0.15 }}
-        className={`w-full ${mode === 'forgot' || mode === 'recovery' ? 'max-w-md' : 'max-w-5xl'} rounded-3xl bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-2xl backdrop-blur-2xl relative overflow-hidden my-auto transition-all duration-300`}
+        transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+        className={`w-full ${mode === 'forgot' || mode === 'recovery' ? 'max-w-md' : 'max-w-5xl'} rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xl relative overflow-hidden my-auto focus:outline-none`}
       >
         {/* Close Modal Button */}
         <button
@@ -928,50 +818,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   )
 }
 
+/** Mounted fresh on every open, so it always starts on the tab that was asked for. */
+export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, ...props }) =>
+  isOpen ? <AuthDialog {...props} /> : null
+
 export const AuthPage: React.FC<{
   initialMode?: 'signin' | 'signup'
   onSuccess?: (targetRoute?: string) => void
   onBackHome?: () => void
 }> = ({ initialMode = 'signin', onSuccess, onBackHome }) => {
-  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'recovery'>(() => {
-    if (typeof window !== 'undefined') {
-      const parsed = authService.parseAuthUrl()
-      const isRecoverySession = sessionStorage.getItem('prbuilder_auth_mode') === 'recovery'
-      if (parsed.isRecovery || isRecoverySession) {
-        return 'recovery'
-      }
-      if (parsed.isExpiredOtp) {
-        return 'forgot'
-      }
-    }
-    return initialMode
-  })
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot' | 'recovery'>(() =>
+    authService.parseAuthUrl().isRecovery ? 'recovery' : initialMode,
+  )
   const { setCurrentRoute, targetRouteAfterAuth, setTargetRouteAfterAuth } = useApp()
   const { user, isLoading } = useAuth()
 
   const isOAuthCallback = typeof window !== 'undefined' && authService.parseOAuthCallback().isCallback
 
-  // Ensure recovery mode stays active if URL or persistent session flag indicates it
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const parsed = authService.parseAuthUrl()
-      const isRecoverySession = sessionStorage.getItem('prbuilder_auth_mode') === 'recovery'
-      if (parsed.isRecovery || isRecoverySession) {
-        setMode('recovery')
-      }
-    }
-  }, [])
-
   // If user is already authenticated and not in password recovery, redirect to destination
   useEffect(() => {
-    const isRecoveryMode =
-      mode === 'recovery' ||
-      (typeof window !== 'undefined' && (
-        authService.parseAuthUrl().isRecovery ||
-        sessionStorage.getItem('prbuilder_auth_mode') === 'recovery'
-      ))
-
-    if (!isLoading && user && !isOAuthCallback && !isRecoveryMode) {
+    if (!isLoading && user && !isOAuthCallback && mode !== 'recovery') {
       const dest = targetRouteAfterAuth || 'dashboard'
       setTargetRouteAfterAuth(null)
       setCurrentRoute(dest)
@@ -997,10 +863,7 @@ export const AuthPage: React.FC<{
 
   if (isOAuthCallback) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
-        {/* Background Ambient Glow */}
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-600/20 rounded-full blur-[128px] pointer-events-none" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-600/20 rounded-full blur-[128px] pointer-events-none" />
+      <div className="min-h-screen bg-[#14214F] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
 
         <div className="w-full max-w-md relative z-10">
           <AuthCallbackView
@@ -1018,27 +881,23 @@ export const AuthPage: React.FC<{
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
-      {/* Background Ambient Glow */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-600/20 rounded-full blur-[128px] pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-indigo-600/20 rounded-full blur-[128px] pointer-events-none" />
+    <div className="min-h-screen bg-[#14214F] flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
 
       <div className={`w-full ${mode === 'forgot' || mode === 'recovery' ? 'max-w-md' : 'max-w-5xl'} relative z-10 transition-all duration-300`}>
         <div className="mb-6 flex items-center justify-between">
           <button
             onClick={handleBack}
-            className="flex items-center gap-2 text-slate-400 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+            className="flex items-center gap-2 text-[#DCE9FF] hover:text-white text-sm font-semibold transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" /> Return to Platform
+            <ArrowLeft className="w-4 h-4" /> Back to home
           </button>
         </div>
 
-        <div className="rounded-3xl bg-white/95 dark:bg-slate-900/95 border border-slate-200/80 dark:border-slate-800 shadow-2xl backdrop-blur-2xl overflow-hidden">
+        <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-2xl overflow-hidden">
           <AuthCardContent
             mode={mode}
             setMode={setMode}
             onSuccess={handleSuccess}
-            onClose={handleSuccess}
             isModal={false}
           />
         </div>

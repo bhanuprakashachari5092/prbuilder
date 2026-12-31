@@ -42,7 +42,7 @@ export const PaymentHistoryView: React.FC = () => {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-[#2563EB]" />
-            <h2 className="text-base font-bold text-[#111827]">Unlocked Features & Entitlements</h2>
+            <h2 className="text-sm font-bold text-[#111827]">What you have unlocked</h2>
           </div>
           <Button
             variant="ghost"
@@ -58,7 +58,7 @@ export const PaymentHistoryView: React.FC = () => {
         {entitlements.length === 0 ? (
           <div className="p-6 text-center rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
             <p className="text-xs text-[#64748B]">
-              No paid add-ons unlocked yet. Free resume ATS templates and portfolio themes are 100% active.
+              No paid add-ons unlocked yet. The free templates and themes are yours to use.
             </p>
           </div>
         ) : (
@@ -85,13 +85,13 @@ export const PaymentHistoryView: React.FC = () => {
       <div className="p-6 rounded-2xl bg-white border border-[#E2E8F0] shadow-sm space-y-4">
         <div className="flex items-center gap-2">
           <Receipt className="w-5 h-5 text-[#2563EB]" />
-          <h2 className="text-base font-bold text-[#111827]">Transaction & Order Ledger</h2>
+          <h2 className="text-sm font-bold text-[#111827]">Payments</h2>
         </div>
 
         {orders.length === 0 ? (
           <div className="p-8 text-center rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2">
             <CreditCard className="w-8 h-8 text-[#94A3B8] mx-auto" />
-            <p className="text-sm font-medium text-[#111827]">No transaction history</p>
+            <p className="text-sm font-medium text-[#111827]">No payments yet</p>
             <p className="text-xs text-[#64748B]">All your UPI payments and invoice receipts will appear here.</p>
           </div>
         ) : (

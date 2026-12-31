@@ -66,6 +66,9 @@ export const PublicPortfolioView: React.FC<PublicPortfolioViewProps> = ({
   const activeThemeId: PortfolioThemeId =
     theme === 'midnight' ? 'modern' : theme || 'modern'
 
+  // A photo link that does not open falls back to initials
+  const [brokenPhoto, setBrokenPhoto] = useState<string | null>(null)
+
   // Local light/dark mode for Minimal theme
   const [minimalMode, setMinimalMode] = useState<'light' | 'dark'>('light')
 
@@ -386,9 +389,11 @@ export const PublicPortfolioView: React.FC<PublicPortfolioViewProps> = ({
 
             {/* Profile Avatar */}
             <div className="shrink-0">
-              {profile.photoUrl ? (
+              {profile.photoUrl && brokenPhoto !== profile.photoUrl ? (
                 <img
                   src={profile.photoUrl}
+                  referrerPolicy="no-referrer"
+                  onError={() => setBrokenPhoto(profile.photoUrl ?? null)}
                   alt={profile.fullName || 'Student profile avatar'}
                   className="w-28 h-28 sm:w-36 sm:h-36 rounded-2xl object-cover shadow-2xl border-2 border-white/10"
                 />

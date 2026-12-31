@@ -13,14 +13,12 @@ import {
   Tag,
   Eye,
   EyeOff,
-  ShieldCheck,
   FileText,
   Sparkles,
 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button.tsx'
-import { ResumeDownloadButton } from '../../../components/download/ResumeDownloadButton.tsx'
-import { hasSufficientResumeContent } from '../../../services/resumeExportService.ts'
 import { GeminiAssistantModal } from '../../../components/ai/GeminiAssistantModal.tsx'
+import { tidyUrl } from '../../Portfolio/validation.ts'
 import type { GeminiAction, GeminiContext } from '../../../services/geminiService.ts'
 import type {
   ResumeData,
@@ -257,83 +255,33 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
   }
 
   return (
-    <div className="space-y-4 no-print text-[#111827]">
-      {/* SECTION VISIBILITY TOGGLE BAR */}
-      <div className="p-3.5 rounded-2xl bg-white border border-[#E2E8F0] shadow-sm space-y-2">
-        <div className="flex items-center justify-between text-xs">
-          <span className="font-semibold text-[#111827] uppercase tracking-wider text-[11px]">
-            Visible Resume Sections
-          </span>
-          <span className="text-[#64748B] text-[11px]">
-            Click to toggle sections on/off
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          {(
-            [
-              { key: 'summary', label: 'Summary' },
-              { key: 'education', label: 'Education' },
-              { key: 'skills', label: 'Skills' },
-              { key: 'experience', label: 'Experience' },
-              { key: 'projects', label: 'Projects' },
-              { key: 'certifications', label: 'Certifications' },
-              { key: 'additional', label: 'Coursework / Honors' },
-            ] as const
-          ).map(({ key, label }) => {
-            const isVisible = visibleSections[key] !== false
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => toggleVisibility(key)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer border ${
-                  isVisible
-                    ? 'bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]'
-                    : 'bg-[#F8FAFC] text-[#64748B] border-[#E2E8F0] line-through opacity-60'
-                }`}
-              >
-                {isVisible ? <Eye className="w-3 h-3 text-[#2563EB]" /> : <EyeOff className="w-3 h-3" />}
-                <span>{label}</span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
+    <div className="divide-y divide-[#E2E8F0] border-b border-[#E2E8F0] no-print text-[#111827]">
       {/* 1. PERSONAL INFORMATION */}
-      <div className="rounded-2xl bg-white border border-[#E2E8F0] shadow-sm overflow-hidden">
+      <div>
         <button
           type="button"
           onClick={() => toggleSection('personal')}
-          className="w-full p-4.5 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#BFDBFE]">
-              <User className="w-4 h-4" />
-            </div>
+            <User className="w-4 h-4 shrink-0 text-[#2563EB]" />
             <div>
-              <h3 className="text-sm font-bold text-[#111827]">Personal Information</h3>
-              <p className="text-xs text-[#64748B]">Name, contact info, and professional links</p>
+              <h3 className="text-sm font-semibold">Profile</h3>
             </div>
           </div>
           {openSection === 'personal' ? (
-            <ChevronUp className="w-4 h-4 text-[#64748B]" />
+            <ChevronUp className="w-4 h-4 text-[#475569]" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-[#64748B]" />
+            <ChevronDown className="w-4 h-4 text-[#475569]" />
           )}
         </button>
 
         {openSection === 'personal' && (
-          <div className="p-5 pt-1 border-t border-[#E2E8F0] space-y-4">
-            {/* Privacy Protection Banner */}
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] text-[#2563EB]">
-              <ShieldCheck className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-              <span>Privacy protected: No government IDs or street addresses required.</span>
-            </div>
+          <div className="px-4 pt-1 pb-5 space-y-3.5">
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-medium text-[#64748B] mb-1">
+                <label className="block text-[13px] font-medium text-[#475569] mb-1">
                   Full Name *
                 </label>
                 <input
@@ -342,13 +290,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                   placeholder="e.g. Alex Morgan"
                   value={data.personalInfo.fullName}
                   onChange={(e) => updatePersonal('fullName', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#64748B] mb-1">
-                  Professional Title *
+                <label className="block text-[13px] font-medium text-[#475569] mb-1">
+                  Job title *
                 </label>
                 <input
                   type="text"
@@ -356,14 +304,14 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                   placeholder="e.g. Full-Stack & Systems Engineer"
                   value={data.personalInfo.title}
                   onChange={(e) => updatePersonal('title', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-medium text-[#64748B] mb-1">
+                <label className="block text-[13px] font-medium text-[#475569] mb-1">
                   Email Address *
                 </label>
                 <input
@@ -372,12 +320,12 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                   placeholder="you@domain.com"
                   value={data.personalInfo.email}
                   onChange={(e) => updatePersonal('email', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#64748B] mb-1">
+                <label className="block text-[13px] font-medium text-[#475569] mb-1">
                   Phone Number
                 </label>
                 <input
@@ -385,72 +333,75 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                   placeholder="+91 98765 43210"
                   value={data.personalInfo.phone}
                   onChange={(e) => updatePersonal('phone', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#64748B] mb-1">
-                  Location (City, Country)
+                <label className="block text-[13px] font-medium text-[#475569] mb-1">
+                  City
                 </label>
                 <input
                   type="text"
                   placeholder="Bangalore, India"
                   value={data.personalInfo.location}
                   onChange={(e) => updatePersonal('location', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label className="block text-xs font-medium text-[#64748B] mb-1">
-                  LinkedIn URL
+                <label className="block text-[13px] font-medium text-[#475569] mb-1">
+                  LinkedIn
                 </label>
                 <input
                   type="url"
                   placeholder="https://linkedin.com/in/..."
                   value={data.personalInfo.linkedinUrl}
                   onChange={(e) => updatePersonal('linkedinUrl', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  onBlur={(e) => updatePersonal('linkedinUrl', tidyUrl(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#64748B] mb-1">
-                  GitHub Profile URL
+                <label className="block text-[13px] font-medium text-[#475569] mb-1">
+                  GitHub
                 </label>
                 <input
                   type="url"
                   placeholder="https://github.com/..."
                   value={data.personalInfo.githubUrl}
                   onChange={(e) => updatePersonal('githubUrl', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  onBlur={(e) => updatePersonal('githubUrl', tidyUrl(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-[#64748B] mb-1">
-                  Portfolio Web Handle
+                <label className="block text-[13px] font-medium text-[#475569] mb-1">
+                  Portfolio
                 </label>
                 <input
                   type="url"
                   placeholder="https://alexmorgan.dev"
                   value={data.personalInfo.portfolioUrl}
                   onChange={(e) => updatePersonal('portfolioUrl', e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  onBlur={(e) => updatePersonal('portfolioUrl', tidyUrl(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
 
             <div className="pt-1 border-t border-[#E2E8F0]">
-              <div className="flex items-center justify-between text-xs text-[#64748B]">
+              <div className="flex items-center justify-between text-[13px] text-[#475569]">
                 <span>Professional Summary</span>
                 <button
                   type="button"
                   onClick={() => toggleSection('summary')}
-                  className="text-xs text-[#2563EB] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-[13px] text-[#2563EB] font-semibold hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   Open Guided Summary Editor →
@@ -462,43 +413,35 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
       </div>
 
       {/* 2. PROFESSIONAL SUMMARY (STEP 2) */}
-      <div id="resume-section-summary" className="rounded-2xl bg-white border border-[#E2E8F0] shadow-sm overflow-hidden">
+      <div id="resume-section-summary">
         <button
           type="button"
           onClick={() => toggleSection('summary')}
-          className="w-full p-4.5 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#BFDBFE]">
-              <FileText className="w-4 h-4" />
-            </div>
+            <FileText className="w-4 h-4 shrink-0 text-[#2563EB]" />
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-[#111827]">Professional Summary</h3>
-                <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                  Step 2
-                </span>
-              </div>
-              <p className="text-xs text-[#64748B]">ATS career overview, specialization, and value proposition</p>
+              <h3 className="text-sm font-semibold">Summary</h3>
             </div>
           </div>
           {openSection === 'summary' ? (
-            <ChevronUp className="w-4 h-4 text-[#64748B]" />
+            <ChevronUp className="w-4 h-4 text-[#475569]" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-[#64748B]" />
+            <ChevronDown className="w-4 h-4 text-[#475569]" />
           )}
         </button>
 
         {openSection === 'summary' && (
-          <div className="p-5 pt-1 border-t border-[#E2E8F0] space-y-4">
+          <div className="px-4 pt-1 pb-5 space-y-3.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-[#64748B]">
+              <span className="text-[13px] text-[#475569]">
                 Visible on resume: {visibleSections.summary !== false ? 'Yes' : 'No'}
               </span>
               <button
                 type="button"
                 onClick={() => toggleVisibility('summary')}
-                className="text-xs text-[#2563EB] font-medium hover:underline flex items-center gap-1 cursor-pointer"
+                className="text-[13px] text-[#2563EB] font-medium hover:underline flex items-center gap-1 cursor-pointer"
               >
                 {visibleSections.summary !== false ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
                 {visibleSections.summary !== false ? 'Hide from Resume' : 'Show on Resume'}
@@ -507,7 +450,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
 
             {/* AI Assistant Quick Actions Bar */}
             <div className="flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-blue-50/60 border border-blue-200/80">
-              <span className="text-xs font-semibold text-blue-900 flex items-center gap-1">
+              <span className="text-[13px] font-semibold text-blue-900 flex items-center gap-1">
                 <Sparkles className="w-3.5 h-3.5 text-blue-600" />
                 Gemini AI Writing Tools:
               </span>
@@ -525,7 +468,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                     onAccept: (improved) => updatePersonal('summary', improved),
                   })
                 }
-                className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition shadow-xs flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 text-[13px] font-semibold rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition shadow-xs flex items-center gap-1 cursor-pointer"
               >
                 <Sparkles className="w-3 h-3" />
                 ATS Polish
@@ -542,7 +485,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                     onAccept: (improved) => updatePersonal('summary', improved),
                   })
                 }
-                className="px-2.5 py-1 text-xs font-medium rounded-lg bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50 transition flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 text-[13px] font-medium rounded-lg bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50 transition flex items-center gap-1 cursor-pointer"
               >
                 Fix Grammar
               </button>
@@ -558,7 +501,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                     onAccept: (improved) => updatePersonal('summary', improved),
                   })
                 }
-                className="px-2.5 py-1 text-xs font-medium rounded-lg bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50 transition flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 text-[13px] font-medium rounded-lg bg-white border border-neutral-300 text-neutral-700 hover:bg-neutral-50 transition flex items-center gap-1 cursor-pointer"
               >
                 Tailor to Job
               </button>
@@ -570,9 +513,9 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                 placeholder="2-3 impactful sentences highlighting your technical specialization, engineering strengths, and proven results..."
                 value={data.personalInfo.summary}
                 onChange={(e) => updatePersonal('summary', e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB] leading-relaxed"
+                className="w-full px-3 py-2.5 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB] leading-relaxed"
               />
-              <div className="flex items-center justify-between text-[11px] text-[#64748B] mt-1.5 px-1">
+              <div className="flex items-center justify-between text-[13px] text-[#475569] mt-1.5 px-1">
                 <span>
                   Words: {data.personalInfo.summary ? data.personalInfo.summary.trim().split(/\s+/).filter(Boolean).length : 0} • Characters: {data.personalInfo.summary.length}
                 </span>
@@ -584,46 +527,43 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
       </div>
 
       {/* 2. TECHNICAL SKILLS */}
-      <div className="rounded-2xl bg-white border border-[#E2E8F0] shadow-sm overflow-hidden">
+      <div>
         <button
           type="button"
           onClick={() => toggleSection('skills')}
-          className="w-full p-4.5 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#BFDBFE]">
-              <Code2 className="w-4 h-4" />
-            </div>
+            <Code2 className="w-4 h-4 shrink-0 text-[#2563EB]" />
             <div>
-              <h3 className="text-sm font-bold text-[#111827]">Technical Core Skills</h3>
-              <p className="text-xs text-[#64748B]">Languages, frameworks, tools, and competencies</p>
+              <h3 className="text-sm font-semibold">Skills</h3>
             </div>
           </div>
           {openSection === 'skills' ? (
-            <ChevronUp className="w-4 h-4 text-[#64748B]" />
+            <ChevronUp className="w-4 h-4 text-[#475569]" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-[#64748B]" />
+            <ChevronDown className="w-4 h-4 text-[#475569]" />
           )}
         </button>
 
         {openSection === 'skills' && (
-          <div className="p-5 pt-1 border-t border-[#E2E8F0] space-y-4">
+          <div className="px-4 pt-1 pb-5 space-y-3.5">
             {/* Programming Languages */}
             <div>
-              <label className="block text-xs font-medium text-[#64748B] mb-1.5">
+              <label className="block text-[13px] font-medium text-[#475569] mb-1.5">
                 Programming Languages
               </label>
               <div className="flex flex-wrap gap-1.5 mb-2">
                 {data.skills.languages.map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-xs font-medium text-[#2563EB] border border-[#BFDBFE]"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-[13px] font-medium text-[#2563EB] border border-[#BFDBFE]"
                   >
                     <span>{tag}</span>
                     <button
                       type="button"
                       onClick={() => removeSkillTag('languages', tag)}
-                      className="text-[#64748B] hover:text-red-500 cursor-pointer"
+                      className="text-[#475569] hover:text-red-500 cursor-pointer"
                     >
                       ×
                     </button>
@@ -642,7 +582,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                       addSkillTag('languages', newLang, () => setNewLang(''))
                     }
                   }}
-                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
                 <Button
                   variant="outline"
@@ -657,20 +597,20 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
 
             {/* Frameworks & Libraries */}
             <div>
-              <label className="block text-xs font-medium text-[#64748B] mb-1.5">
+              <label className="block text-[13px] font-medium text-[#475569] mb-1.5">
                 Frameworks & Libraries
               </label>
               <div className="flex flex-wrap gap-1.5 mb-2">
                 {data.skills.frameworks.map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-xs font-medium text-[#2563EB] border border-[#BFDBFE]"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-[13px] font-medium text-[#2563EB] border border-[#BFDBFE]"
                   >
                     <span>{tag}</span>
                     <button
                       type="button"
                       onClick={() => removeSkillTag('frameworks', tag)}
-                      className="text-[#64748B] hover:text-red-500 cursor-pointer"
+                      className="text-[#475569] hover:text-red-500 cursor-pointer"
                     >
                       ×
                     </button>
@@ -689,7 +629,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                       addSkillTag('frameworks', newFramework, () => setNewFramework(''))
                     }
                   }}
-                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
                 <Button
                   variant="outline"
@@ -704,20 +644,20 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
 
             {/* Tools & Infrastructure */}
             <div>
-              <label className="block text-xs font-medium text-[#64748B] mb-1.5">
+              <label className="block text-[13px] font-medium text-[#475569] mb-1.5">
                 Tools & Platforms
               </label>
               <div className="flex flex-wrap gap-1.5 mb-2">
                 {data.skills.tools.map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-xs font-medium text-[#2563EB] border border-[#BFDBFE]"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-[13px] font-medium text-[#2563EB] border border-[#BFDBFE]"
                   >
                     <span>{tag}</span>
                     <button
                       type="button"
                       onClick={() => removeSkillTag('tools', tag)}
-                      className="text-[#64748B] hover:text-red-500 cursor-pointer"
+                      className="text-[#475569] hover:text-red-500 cursor-pointer"
                     >
                       ×
                     </button>
@@ -736,7 +676,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                       addSkillTag('tools', newTool, () => setNewTool(''))
                     }
                   }}
-                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
                 <Button
                   variant="outline"
@@ -751,20 +691,20 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
 
             {/* Optional Soft Skills */}
             <div>
-              <label className="block text-xs font-medium text-[#64748B] mb-1.5">
+              <label className="block text-[13px] font-medium text-[#475569] mb-1.5">
                 Optional Core Competencies & Soft Skills
               </label>
               <div className="flex flex-wrap gap-1.5 mb-2">
                 {data.skills.softSkills.map((tag) => (
                   <span
                     key={tag}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-xs font-medium text-[#2563EB] border border-[#BFDBFE]"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EFF6FF] text-[13px] font-medium text-[#2563EB] border border-[#BFDBFE]"
                   >
                     <span>{tag}</span>
                     <button
                       type="button"
                       onClick={() => removeSkillTag('softSkills', tag)}
-                      className="text-[#64748B] hover:text-red-500 cursor-pointer"
+                      className="text-[#475569] hover:text-red-500 cursor-pointer"
                     >
                       ×
                     </button>
@@ -783,7 +723,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                       addSkillTag('softSkills', newSoft, () => setNewSoft(''))
                     }
                   }}
-                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                  className="flex-1 px-3 py-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                 />
                 <Button
                   variant="outline"
@@ -800,33 +740,30 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
       </div>
 
       {/* 3. EDUCATION */}
-      <div className="rounded-2xl bg-white border border-[#E2E8F0] shadow-sm overflow-hidden">
+      <div>
         <button
           type="button"
           onClick={() => toggleSection('education')}
-          className="w-full p-4.5 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#BFDBFE]">
-              <GraduationCap className="w-4 h-4" />
-            </div>
+            <GraduationCap className="w-4 h-4 shrink-0 text-[#2563EB]" />
             <div>
-              <h3 className="text-sm font-bold text-[#111827]">Education</h3>
-              <p className="text-xs text-[#64748B]">Institutions, degrees, and academic performance</p>
+              <h3 className="text-sm font-semibold">Education</h3>
             </div>
           </div>
           {openSection === 'education' ? (
-            <ChevronUp className="w-4 h-4 text-[#64748B]" />
+            <ChevronUp className="w-4 h-4 text-[#475569]" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-[#64748B]" />
+            <ChevronDown className="w-4 h-4 text-[#475569]" />
           )}
         </button>
 
         {openSection === 'education' && (
-          <div className="p-5 pt-1 border-t border-[#E2E8F0] space-y-4">
+          <div className="px-4 pt-1 pb-5 space-y-3.5">
             {data.education.length === 0 ? (
               <div className="text-center py-6 px-4 rounded-xl bg-[#F8FAFC] border border-dashed border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B] mb-2">No education records added yet.</p>
+                <p className="text-[13px] text-[#475569] mb-2">No education records added yet.</p>
                 <Button
                   variant="outline"
                   size="sm"
@@ -844,13 +781,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                   className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3 relative group"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-[#2563EB]">
+                    <span className="text-[13px] text-[#2563EB]">
                       Education #{idx + 1}
                     </span>
                     <button
                       type="button"
                       onClick={() => removeEducation(edu.id)}
-                      className="p-1 text-[#64748B] hover:text-red-500 transition-colors cursor-pointer"
+                      className="p-1 text-[#475569] hover:text-red-500 transition-colors cursor-pointer"
                       title="Remove entry"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -859,7 +796,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         Institution Name *
                       </label>
                       <input
@@ -867,12 +804,12 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                         placeholder="e.g. Bangalore Institute of Technology"
                         value={edu.institution}
                         onChange={(e) => updateEducation(edu.id, 'institution', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         Degree *
                       </label>
                       <input
@@ -880,14 +817,14 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                         placeholder="e.g. Bachelor of Technology"
                         value={edu.degree}
                         onChange={(e) => updateEducation(edu.id, 'degree', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         Branch / Field of Study
                       </label>
                       <input
@@ -895,12 +832,12 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                         placeholder="e.g. Computer Science"
                         value={edu.fieldOfStudy}
                         onChange={(e) => updateEducation(edu.id, 'fieldOfStudy', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         Timeframe (Start – End)
                       </label>
                       <div className="flex gap-1.5">
@@ -909,20 +846,20 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                           placeholder="2022"
                           value={edu.startDate}
                           onChange={(e) => updateEducation(edu.id, 'startDate', e.target.value)}
-                          className="w-1/2 px-2 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none"
+                          className="w-1/2 px-2 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none"
                         />
                         <input
                           type="text"
                           placeholder="2026"
                           value={edu.endDate}
                           onChange={(e) => updateEducation(edu.id, 'endDate', e.target.value)}
-                          className="w-1/2 px-2 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none"
+                          className="w-1/2 px-2 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         Grade / CGPA (Optional)
                       </label>
                       <input
@@ -930,7 +867,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                         placeholder="e.g. 8.9 / 10 CGPA"
                         value={edu.grade || ''}
                         onChange={(e) => updateEducation(edu.id, 'grade', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                   </div>
@@ -955,33 +892,30 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
       </div>
 
       {/* 4. WORK EXPERIENCE */}
-      <div className="rounded-2xl bg-white border border-[#E2E8F0] shadow-sm overflow-hidden">
+      <div>
         <button
           type="button"
           onClick={() => toggleSection('experience')}
-          className="w-full p-4.5 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#BFDBFE]">
-              <Briefcase className="w-4 h-4" />
-            </div>
+            <Briefcase className="w-4 h-4 shrink-0 text-[#2563EB]" />
             <div>
-              <h3 className="text-sm font-bold text-[#111827]">Work Experience</h3>
-              <p className="text-xs text-[#64748B]">Internships, fellowships, and professional roles</p>
+              <h3 className="text-sm font-semibold">Work Experience</h3>
             </div>
           </div>
           {openSection === 'experience' ? (
-            <ChevronUp className="w-4 h-4 text-[#64748B]" />
+            <ChevronUp className="w-4 h-4 text-[#475569]" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-[#64748B]" />
+            <ChevronDown className="w-4 h-4 text-[#475569]" />
           )}
         </button>
 
         {openSection === 'experience' && (
-          <div className="p-5 pt-1 border-t border-[#E2E8F0] space-y-4">
+          <div className="px-4 pt-1 pb-5 space-y-3.5">
             {data.experience.length === 0 ? (
               <div className="text-center py-6 px-4 rounded-xl bg-[#F8FAFC] border border-dashed border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B] mb-2">No work experience entries added yet.</p>
+                <p className="text-[13px] text-[#475569] mb-2">No work experience entries added yet.</p>
                 <Button
                   variant="outline"
                   size="sm"
@@ -999,13 +933,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                   className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3 relative group"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-[#2563EB]">
+                    <span className="text-[13px] text-[#2563EB]">
                       Role #{idx + 1}
                     </span>
                     <button
                       type="button"
                       onClick={() => removeExperience(exp.id)}
-                      className="p-1 text-[#64748B] hover:text-red-500 transition-colors cursor-pointer"
+                      className="p-1 text-[#475569] hover:text-red-500 transition-colors cursor-pointer"
                       title="Remove role"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1014,7 +948,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         Organization / Company *
                       </label>
                       <input
@@ -1022,12 +956,12 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                         placeholder="e.g. KaizenQ Engineering Fellowship"
                         value={exp.organization}
                         onChange={(e) => updateExperience(exp.id, 'organization', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         Role / Title *
                       </label>
                       <input
@@ -1035,14 +969,14 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                         placeholder="e.g. Full-Stack Engineering Intern"
                         value={exp.role}
                         onChange={(e) => updateExperience(exp.id, 'role', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         Start Date
                       </label>
                       <input
@@ -1050,12 +984,12 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                         placeholder="Jan 2025"
                         value={exp.startDate}
                         onChange={(e) => updateExperience(exp.id, 'startDate', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none"
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         End Date
                       </label>
                       <input
@@ -1063,14 +997,14 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                         placeholder="Present"
                         value={exp.endDate}
                         onChange={(e) => updateExperience(exp.id, 'endDate', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none"
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none"
                       />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-medium text-[#64748B]">
+                      <label className="block text-[13px] font-medium text-[#475569]">
                         Bullet Points (One bullet per line)
                       </label>
                       <button
@@ -1091,7 +1025,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                             },
                           })
                         }
-                        className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
+                        className="text-[13px] font-semibold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         AI Polish Bullets
@@ -1108,7 +1042,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                           e.target.value.split('\n').filter((l) => l.trim().length > 0),
                         )
                       }
-                      className="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB] leading-relaxed"
+                      className="w-full px-3 py-2 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB] leading-relaxed"
                     />
                   </div>
                 </div>
@@ -1132,33 +1066,30 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
       </div>
 
       {/* 5. KEY PROJECTS */}
-      <div className="rounded-2xl bg-white border border-[#E2E8F0] shadow-sm overflow-hidden">
+      <div>
         <button
           type="button"
           onClick={() => toggleSection('projects')}
-          className="w-full p-4.5 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#BFDBFE]">
-              <FolderGit2 className="w-4 h-4" />
-            </div>
+            <FolderGit2 className="w-4 h-4 shrink-0 text-[#2563EB]" />
             <div>
-              <h3 className="text-sm font-bold text-[#111827]">Key Engineering Projects</h3>
-              <p className="text-xs text-[#64748B]">Repositories, architecture tags, and live demos</p>
+              <h3 className="text-sm font-semibold">Projects</h3>
             </div>
           </div>
           {openSection === 'projects' ? (
-            <ChevronUp className="w-4 h-4 text-[#64748B]" />
+            <ChevronUp className="w-4 h-4 text-[#475569]" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-[#64748B]" />
+            <ChevronDown className="w-4 h-4 text-[#475569]" />
           )}
         </button>
 
         {openSection === 'projects' && (
-          <div className="p-5 pt-1 border-t border-[#E2E8F0] space-y-4">
+          <div className="px-4 pt-1 pb-5 space-y-3.5">
             {data.projects.length === 0 ? (
               <div className="text-center py-6 px-4 rounded-xl bg-[#F8FAFC] border border-dashed border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B] mb-2">No projects added yet.</p>
+                <p className="text-[13px] text-[#475569] mb-2">No projects added yet.</p>
                 <Button
                   variant="outline"
                   size="sm"
@@ -1176,13 +1107,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                   className="p-4 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-3 relative group"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-[#2563EB]">
+                    <span className="text-[13px] text-[#2563EB]">
                       Project #{idx + 1}
                     </span>
                     <button
                       type="button"
                       onClick={() => removeProject(proj.id)}
-                      className="p-1 text-[#64748B] hover:text-red-500 transition-colors cursor-pointer"
+                      className="p-1 text-[#475569] hover:text-red-500 transition-colors cursor-pointer"
                       title="Remove project"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -1191,7 +1122,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         Project Name *
                       </label>
                       <input
@@ -1199,13 +1130,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                         placeholder="e.g. NeuralTrace"
                         value={proj.name}
                         onChange={(e) => updateProject(proj.id, 'name', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
 
                     <div>
                       <div className="flex items-center justify-between mb-1">
-                        <label className="block text-xs font-medium text-[#64748B]">
+                        <label className="block text-[13px] font-medium text-[#475569]">
                           Technologies Used (Comma separated)
                         </label>
                         <button
@@ -1224,7 +1155,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                               },
                             })
                           }
-                          className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
+                          className="text-[13px] font-semibold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
                           Suggest Tech
@@ -1241,14 +1172,14 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                             e.target.value.split(',').map((t) => t.trim()).filter(Boolean),
                           )
                         }
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-medium text-[#64748B]">
+                      <label className="block text-[13px] font-medium text-[#475569]">
                         Short Description
                       </label>
                       <button
@@ -1263,7 +1194,7 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                             onAccept: (improved) => updateProject(proj.id, 'description', improved),
                           })
                         }
-                        className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
+                        className="text-[13px] font-semibold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
                         AI Polish Description
@@ -1274,13 +1205,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                       placeholder="Engineered high-throughput engine achieving sub-10ms profiling..."
                       value={proj.description}
                       onChange={(e) => updateProject(proj.id, 'description', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB] leading-relaxed"
+                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB] leading-relaxed"
                     />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         Live Demo URL (Optional)
                       </label>
                       <input
@@ -1288,12 +1219,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                         placeholder="https://..."
                         value={proj.projectUrl || ''}
                         onChange={(e) => updateProject(proj.id, 'projectUrl', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                        onBlur={(e) => updateProject(proj.id, 'projectUrl', tidyUrl(e.target.value))}
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-medium text-[#64748B] mb-1">
+                      <label className="block text-[13px] font-medium text-[#475569] mb-1">
                         GitHub URL (Optional)
                       </label>
                       <input
@@ -1301,7 +1233,8 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                         placeholder="https://github.com/..."
                         value={proj.githubUrl || ''}
                         onChange={(e) => updateProject(proj.id, 'githubUrl', e.target.value)}
-                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                        onBlur={(e) => updateProject(proj.id, 'githubUrl', tidyUrl(e.target.value))}
+                        className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                   </div>
@@ -1326,33 +1259,30 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
       </div>
 
       {/* 6. CERTIFICATIONS */}
-      <div className="rounded-2xl bg-white border border-[#E2E8F0] shadow-sm overflow-hidden">
+      <div>
         <button
           type="button"
           onClick={() => toggleSection('certifications')}
-          className="w-full p-4.5 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#BFDBFE]">
-              <Award className="w-4 h-4" />
-            </div>
+            <Award className="w-4 h-4 shrink-0 text-[#2563EB]" />
             <div>
-              <h3 className="text-sm font-bold text-[#111827]">Certifications & Credentials</h3>
-              <p className="text-xs text-[#64748B]">Verified credentials, issuers, and dates</p>
+              <h3 className="text-sm font-semibold">Certifications</h3>
             </div>
           </div>
           {openSection === 'certifications' ? (
-            <ChevronUp className="w-4 h-4 text-[#64748B]" />
+            <ChevronUp className="w-4 h-4 text-[#475569]" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-[#64748B]" />
+            <ChevronDown className="w-4 h-4 text-[#475569]" />
           )}
         </button>
 
         {openSection === 'certifications' && (
-          <div className="p-5 pt-1 border-t border-[#E2E8F0] space-y-4">
+          <div className="px-4 pt-1 pb-5 space-y-3.5">
             {data.certifications.length === 0 ? (
               <div className="text-center py-6 px-4 rounded-xl bg-[#F8FAFC] border border-dashed border-[#E2E8F0]">
-                <p className="text-xs text-[#64748B] mb-2">No certifications added yet.</p>
+                <p className="text-[13px] text-[#475569] mb-2">No certifications added yet.</p>
                 <Button
                   variant="outline"
                   size="sm"
@@ -1370,13 +1300,13 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                   className="p-3.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2.5 relative group"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-[#2563EB]">
+                    <span className="text-[13px] text-[#2563EB]">
                       Credential
                     </span>
                     <button
                       type="button"
                       onClick={() => removeCertification(cert.id)}
-                      className="p-1 text-[#64748B] hover:text-red-500 transition-colors cursor-pointer"
+                      className="p-1 text-[#475569] hover:text-red-500 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -1388,14 +1318,14 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                       placeholder="Certificate Name (e.g. AWS Cloud Practitioner)"
                       value={cert.name}
                       onChange={(e) => updateCertification(cert.id, 'name', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                     />
                     <input
                       type="text"
                       placeholder="Issuing Body (e.g. Amazon Web Services)"
                       value={cert.issuer}
                       onChange={(e) => updateCertification(cert.id, 'issuer', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
 
@@ -1405,14 +1335,15 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                       placeholder="Issue Date / Year (e.g. 2025)"
                       value={cert.issueDate}
                       onChange={(e) => updateCertification(cert.id, 'issueDate', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                     />
                     <input
                       type="url"
                       placeholder="Credential Verification URL (Optional)"
                       value={cert.credentialUrl || ''}
                       onChange={(e) => updateCertification(cert.id, 'credentialUrl', e.target.value)}
-                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                      onBlur={(e) => updateCertification(cert.id, 'credentialUrl', tidyUrl(e.target.value))}
+                      className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E2E8F0] text-[13px] text-[#111827] focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
                 </div>
@@ -1436,32 +1367,29 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
       </div>
 
       {/* 7. ADDITIONAL INFORMATION */}
-      <div className="rounded-2xl bg-white border border-[#E2E8F0] shadow-sm overflow-hidden">
+      <div>
         <button
           type="button"
           onClick={() => toggleSection('additional')}
-          className="w-full p-4.5 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
+          className="w-full h-12 px-4 flex items-center justify-between text-left hover:bg-[#F8FAFC] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#BFDBFE]">
-              <Tag className="w-4 h-4" />
-            </div>
+            <Tag className="w-4 h-4 shrink-0 text-[#2563EB]" />
             <div>
-              <h3 className="text-sm font-bold text-[#111827]">Achievements & Coursework</h3>
-              <p className="text-xs text-[#64748B]">Honors, academic coursework, and spoken languages</p>
+              <h3 className="text-sm font-semibold">Achievements & Coursework</h3>
             </div>
           </div>
           {openSection === 'additional' ? (
-            <ChevronUp className="w-4 h-4 text-[#64748B]" />
+            <ChevronUp className="w-4 h-4 text-[#475569]" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-[#64748B]" />
+            <ChevronDown className="w-4 h-4 text-[#475569]" />
           )}
         </button>
 
         {openSection === 'additional' && (
-          <div className="p-5 pt-1 border-t border-[#E2E8F0] space-y-4">
+          <div className="px-4 pt-1 pb-5 space-y-3.5">
             <div>
-              <label className="block text-xs font-medium text-[#64748B] mb-1">
+              <label className="block text-[13px] font-medium text-[#475569] mb-1">
                 Honors & Achievements (One per line)
               </label>
               <textarea
@@ -1477,12 +1405,12 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                     },
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#64748B] mb-1">
+              <label className="block text-[13px] font-medium text-[#475569] mb-1">
                 Relevant University Coursework (Comma separated)
               </label>
               <input
@@ -1498,12 +1426,12 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                     },
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#64748B] mb-1">
+              <label className="block text-[13px] font-medium text-[#475569] mb-1">
                 Languages Spoken (Comma separated)
               </label>
               <input
@@ -1519,58 +1447,49 @@ export const ResumeEditor: React.FC<ResumeEditorProps> = ({
                     },
                   })
                 }
-                className="w-full px-3 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl bg-white border border-[#B6C2D4] text-base sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB]"
               />
             </div>
           </div>
         )}
       </div>
 
-      {/* Completion & Export Area */}
-      <div className="mt-8 p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-white to-[#F8FAFC] border border-[#BFDBFE] shadow-sm space-y-4">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#BFDBFE] shrink-0">
-              <FileText className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-[#111827]">
-                Ready to Export Your ATS Resume?
-              </h3>
-              <p className="text-xs text-[#64748B]">
-                Export your structured resume to a clean, search-friendly A4 PDF.
-              </p>
-            </div>
-          </div>
-
-          <span
-            className={`text-[10px] font-mono px-2.5 py-1 rounded-full border shrink-0 ${
-              hasSufficientResumeContent(data)
-                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 font-semibold'
-                : 'bg-amber-50 text-amber-700 border-amber-200 font-medium'
-            }`}
-          >
-            {hasSufficientResumeContent(data) ? 'Ready for Export' : 'Draft in Progress'}
+      {/* SECTION VISIBILITY TOGGLE BAR */}
+      <div className="px-4 py-3.5 space-y-2">
+        <div className="flex items-center justify-between text-[13px]">
+          <span className="text-sm font-semibold">
+            Show or hide sections
           </span>
         </div>
-
-        <p className="text-xs text-[#64748B] leading-relaxed">
-          {hasSufficientResumeContent(data)
-            ? 'Your resume contains valid ATS structure and selectable vector typography. Export directly to PDF for recruiter screening and application submissions.'
-            : 'Fill in your name, professional title, and at least one education, experience, or skill entry to download your resume PDF.'}
-        </p>
-
-        <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0]">
-          <span className="text-[11px] font-mono text-[#64748B]">
-            Preserves typography, spacing, hyperlinks, and A4 print layout
-          </span>
-          <ResumeDownloadButton
-            data={data}
-            variant="glow"
-            size="md"
-            label="Download Resume PDF"
-            className="text-xs font-bold"
-          />
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          {(
+            [
+              { key: 'summary', label: 'Summary' },
+              { key: 'education', label: 'Education' },
+              { key: 'skills', label: 'Skills' },
+              { key: 'experience', label: 'Experience' },
+              { key: 'projects', label: 'Projects' },
+              { key: 'certifications', label: 'Certifications' },
+              { key: 'additional', label: 'Coursework / Honors' },
+            ] as const
+          ).map(({ key, label }) => {
+            const isVisible = visibleSections[key] !== false
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => toggleVisibility(key)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[13px] font-medium transition-colors cursor-pointer border ${
+                  isVisible
+                    ? 'bg-[#EFF6FF] text-[#2563EB] border-[#BFDBFE]'
+                    : 'bg-[#F8FAFC] text-[#475569] border-[#E2E8F0] line-through opacity-60'
+                }`}
+              >
+                {isVisible ? <Eye className="w-3 h-3 text-[#2563EB]" /> : <EyeOff className="w-3 h-3" />}
+                <span>{label}</span>
+              </button>
+            )
+          })}
         </div>
       </div>
 

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { Container } from '../../components/ui/Container.tsx'
 import { Button } from '../../components/ui/Button.tsx'
+import { getPlatformDomain } from '../../lib/domainUtils.ts'
 import { useAuth } from '../../app/providers/AuthContext.tsx'
 
 export interface BuilderProps {
@@ -162,7 +163,7 @@ export const Builder: React.FC<BuilderProps> = ({ onBack }) => {
                 <h3 className="text-sm font-bold text-[#111827]">Account Status</h3>
               </div>
               <p className="text-xs text-[#64748B] leading-relaxed">
-                Identity profile synced with Supabase storage and Row-Level Security.
+                Identity profile saved to your account and private to you.
               </p>
               <div className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-mono text-[#64748B]">
                 Account: <span className="text-[#2563EB] font-medium">{user?.email || 'Guest User'}</span>
@@ -176,10 +177,10 @@ export const Builder: React.FC<BuilderProps> = ({ onBack }) => {
                 <span>Custom Domain</span>
               </div>
               <p className="text-sm font-bold font-mono text-[#111827]">
-                {profile?.display_name ? `${profile.display_name.toLowerCase().replace(/\s+/g, '-')}.kaizenq.id` : 'No custom domain connected'}
+                {profile?.display_name ? `${profile.display_name.toLowerCase().replace(/\s+/g, '-')}.${getPlatformDomain()}` : 'No custom domain connected'}
               </p>
               <p className="text-xs text-[#64748B]">
-                Configure domain records in Settings to route custom domains.
+                Your free address. Connect your own domain from the dashboard.
               </p>
             </div>
           </div>

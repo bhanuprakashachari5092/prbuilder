@@ -78,7 +78,7 @@ export const ModernProfessionalTemplate: React.FC<ModernProfessionalTemplateProp
           </div>
 
 
-          <span className="text-[10px] uppercase font-mono tracking-wider text-gray-500 border border-gray-200 px-2 py-0.5 rounded self-start sm:self-auto">
+          <span className="text-[10px] uppercase tracking-wider text-gray-500 border border-gray-200 px-2 py-0.5 rounded self-start sm:self-auto">
             ATS FORMATTED
           </span>
         </div>
@@ -208,7 +208,7 @@ export const ModernProfessionalTemplate: React.FC<ModernProfessionalTemplateProp
                     <span className="font-bold text-gray-950 text-sm">{exp.role}</span>
                     <span className="text-gray-700"> • {exp.organization}</span>
                   </div>
-                  <span className="text-xs font-mono text-gray-500 shrink-0">
+                  <span className="text-xs text-gray-500 shrink-0">
                     {exp.startDate} – {exp.endDate || 'Present'}
                   </span>
                 </div>
@@ -245,7 +245,7 @@ export const ModernProfessionalTemplate: React.FC<ModernProfessionalTemplateProp
                       </span>
                     )}
                   </div>
-                  <div className="text-xs font-mono flex items-center gap-2">
+                  <div className="text-xs flex items-center gap-2">
                     {proj.githubUrl && (
                       <a
                         href={formatUrl(proj.githubUrl)}
@@ -296,7 +296,7 @@ export const ModernProfessionalTemplate: React.FC<ModernProfessionalTemplateProp
                     {edu.grade ? ` (GPA: ${edu.grade})` : ''}
                   </div>
                 </div>
-                <span className="text-xs font-mono text-gray-600 bg-gray-100 px-2 py-0.5 rounded shrink-0 self-start sm:self-auto">
+                <span className="text-xs text-gray-600 bg-gray-100 px-2 py-0.5 rounded shrink-0 self-start sm:self-auto">
                   {edu.startDate} – {edu.endDate || 'Present'}
                 </span>
               </div>
@@ -318,14 +318,14 @@ export const ModernProfessionalTemplate: React.FC<ModernProfessionalTemplateProp
                 <span className="font-semibold text-gray-950">{cert.name}</span>
                 <span className="text-gray-600"> — {cert.issuer}</span>
                 {cert.issueDate && (
-                  <span className="text-gray-500 font-mono text-xs"> ({cert.issueDate})</span>
+                  <span className="text-gray-500 text-xs"> ({cert.issueDate})</span>
                 )}
                 {cert.credentialUrl && (
                   <a
                     href={formatUrl(cert.credentialUrl)}
                     target="_blank"
                     rel="noreferrer"
-                    className="ml-2 font-mono text-xs text-[#1E3A8A] hover:underline"
+                    className="ml-2 text-xs text-[#1E3A8A] hover:underline"
                   >
                     [View]
                   </a>

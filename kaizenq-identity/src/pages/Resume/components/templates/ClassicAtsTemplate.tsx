@@ -37,11 +37,11 @@ export const ClassicAtsTemplate: React.FC<TemplateProps> = ({ data }) => {
   }
 
   const customFont =
-    data.customization?.fontFamily === 'sans'
-      ? 'font-sans'
+    data.customization?.fontFamily === 'serif'
+      ? 'font-serif'
       : data.customization?.fontFamily === 'mono'
       ? 'font-mono'
-      : 'font-serif'
+      : 'font-sans'
   const customSpacing =
     data.customization?.spacing === 'compact'
       ? 'leading-snug'
@@ -60,18 +60,18 @@ export const ClassicAtsTemplate: React.FC<TemplateProps> = ({ data }) => {
         className="text-center pb-4 mb-4 border-b-2"
         style={{ borderColor: customAccent }}
       >
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-950 uppercase font-sans">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-950 uppercase">
           {personalInfo.fullName || 'Your Name'}
         </h1>
 
 
         {personalInfo.title && (
-          <p className="text-sm sm:text-base font-semibold text-gray-800 mt-1 font-sans">
+          <p className="text-sm sm:text-base font-semibold text-gray-800 mt-1">
             {personalInfo.title}
           </p>
         )}
 
-        <div className="text-xs sm:text-sm text-gray-700 mt-2 font-sans flex flex-wrap justify-center items-center gap-x-2.5 gap-y-1">
+        <div className="text-xs sm:text-sm text-gray-700 mt-2 flex flex-wrap justify-center items-center gap-x-2.5 gap-y-1">
           {personalInfo.location && <span>{personalInfo.location}</span>}
           {personalInfo.phone && (
             <>
@@ -132,7 +132,7 @@ export const ClassicAtsTemplate: React.FC<TemplateProps> = ({ data }) => {
       {/* 2. Professional Summary (Optional) */}
       {showSummary && (
         <section className="mb-5 break-inside-avoid">
-          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2 font-sans">
+          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2">
             Professional Summary
           </h2>
           <p className="text-xs sm:text-sm text-gray-800 leading-normal text-justify">
@@ -144,15 +144,15 @@ export const ClassicAtsTemplate: React.FC<TemplateProps> = ({ data }) => {
       {/* 3. Education */}
       {showEducation && (
         <section className="mb-5 break-inside-avoid">
-          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2 font-sans">
+          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2">
             Education
           </h2>
           <div className="space-y-3">
             {education.map((edu) => (
               <div key={edu.id} className="text-xs sm:text-sm">
-                <div className="flex justify-between items-baseline font-sans">
+                <div className="flex justify-between items-baseline">
                   <span className="font-bold text-gray-950">{edu.institution}</span>
-                  <span className="text-gray-600 font-mono text-xs">
+                  <span className="text-gray-600 text-xs">
                     {edu.startDate} – {edu.endDate || 'Present'}
                   </span>
                 </div>
@@ -162,7 +162,7 @@ export const ClassicAtsTemplate: React.FC<TemplateProps> = ({ data }) => {
                     {edu.fieldOfStudy ? ` in ${edu.fieldOfStudy}` : ''}
                   </span>
                   {edu.grade && (
-                    <span className="text-gray-700 not-italic font-mono text-xs">
+                    <span className="text-gray-700 not-italic text-xs">
                       GPA / Score: {edu.grade}
                     </span>
                   )}
@@ -176,10 +176,10 @@ export const ClassicAtsTemplate: React.FC<TemplateProps> = ({ data }) => {
       {/* 4. Technical Skills */}
       {showSkills && (
         <section className="mb-5 break-inside-avoid">
-          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2 font-sans">
+          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2">
             Technical Skills
           </h2>
-          <div className="space-y-1.5 text-xs sm:text-sm font-sans">
+          <div className="space-y-1.5 text-xs sm:text-sm">
             {skills.languages.length > 0 && (
               <p>
                 <strong className="font-semibold text-gray-950">Languages: </strong>
@@ -211,19 +211,19 @@ export const ClassicAtsTemplate: React.FC<TemplateProps> = ({ data }) => {
       {/* 5. Experience */}
       {showExperience && (
         <section className="mb-5">
-          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2 font-sans break-after-avoid">
+          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2 break-after-avoid">
             Professional Experience
           </h2>
           <div className="space-y-3.5">
             {experience.map((exp) => (
               <div key={exp.id} className="text-xs sm:text-sm break-inside-avoid">
-                <div className="flex justify-between items-baseline font-sans">
+                <div className="flex justify-between items-baseline">
                   <span className="font-bold text-gray-950">{exp.role}</span>
-                  <span className="text-gray-600 font-mono text-xs">
+                  <span className="text-gray-600 text-xs">
                     {exp.startDate} – {exp.endDate || 'Present'}
                   </span>
                 </div>
-                <p className="text-gray-800 italic mb-1.5 font-sans">{exp.organization}</p>
+                <p className="text-gray-800 italic mb-1.5">{exp.organization}</p>
                 {exp.bullets.length > 0 && (
                   <ul className="list-disc list-outside pl-4 space-y-1 text-gray-800 leading-relaxed">
                     {exp.bullets.map((b, idx) => (
@@ -240,13 +240,13 @@ export const ClassicAtsTemplate: React.FC<TemplateProps> = ({ data }) => {
       {/* 6. Projects */}
       {showProjects && (
         <section className="mb-5">
-          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2 font-sans break-after-avoid">
+          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2 break-after-avoid">
             Key Projects
           </h2>
           <div className="space-y-3.5">
             {projects.map((proj) => (
               <div key={proj.id} className="text-xs sm:text-sm break-inside-avoid">
-                <div className="flex justify-between items-baseline font-sans">
+                <div className="flex justify-between items-baseline">
                   <div className="font-bold text-gray-950">
                     <span>{proj.name}</span>
                     {proj.technologies.length > 0 && (
@@ -256,7 +256,7 @@ export const ClassicAtsTemplate: React.FC<TemplateProps> = ({ data }) => {
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-gray-600 font-mono flex gap-2">
+                  <div className="text-xs text-gray-600 flex gap-2">
                     {proj.githubUrl && (
                       <a
                         href={formatUrl(proj.githubUrl)}
@@ -289,23 +289,23 @@ export const ClassicAtsTemplate: React.FC<TemplateProps> = ({ data }) => {
       {/* 7. Certifications */}
       {showCertifications && (
         <section className="mb-5 break-inside-avoid">
-          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2 font-sans">
+          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2">
             Certifications
           </h2>
-          <ul className="list-disc list-outside pl-4 space-y-1 text-xs sm:text-sm text-gray-800 font-sans">
+          <ul className="list-disc list-outside pl-4 space-y-1 text-xs sm:text-sm text-gray-800">
             {certifications.map((cert) => (
               <li key={cert.id}>
                 <span className="font-semibold text-gray-950">{cert.name}</span>
                 <span className="text-gray-700"> — {cert.issuer}</span>
                 {cert.issueDate && (
-                  <span className="text-gray-500 font-mono text-xs"> ({cert.issueDate})</span>
+                  <span className="text-gray-500 text-xs"> ({cert.issueDate})</span>
                 )}
                 {cert.credentialUrl && (
                   <a
                     href={formatUrl(cert.credentialUrl)}
                     target="_blank"
                     rel="noreferrer"
-                    className="ml-2 font-mono text-xs text-gray-700 hover:underline"
+                    className="ml-2 text-xs text-gray-700 hover:underline"
                   >
                     [View]
                   </a>
@@ -319,10 +319,10 @@ export const ClassicAtsTemplate: React.FC<TemplateProps> = ({ data }) => {
       {/* 8. Additional Information */}
       {showAdditional && (
         <section className="mb-4 break-inside-avoid">
-          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2 font-sans">
+          <h2 className="text-xs uppercase font-bold tracking-wider text-gray-950 border-b border-gray-400 pb-0.5 mb-2">
             Additional Information
           </h2>
-          <div className="space-y-1.5 text-xs sm:text-sm font-sans">
+          <div className="space-y-1.5 text-xs sm:text-sm">
             {additional.achievements.length > 0 && (
               <p>
                 <strong className="font-semibold text-gray-950">Honors & Awards: </strong>

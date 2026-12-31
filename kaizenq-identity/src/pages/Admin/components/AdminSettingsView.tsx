@@ -110,7 +110,7 @@ export const AdminSettingsView: React.FC = () => {
           <div className="py-3 flex items-center justify-between">
             <span className="text-slate-500 font-medium">Security Role Validation:</span>
             <span className="text-slate-700 font-mono">
-              is_admin = true (checked via `public.is_admin()`)
+              Verified owner email (enforced by firestore.rules)
             </span>
           </div>
         </div>

@@ -48,6 +48,12 @@ export function sanitizeUrl(url?: string): string | undefined {
   return undefined
 }
 
+/** Like sanitizeUrl, for picture sources only: also allows pictures saved inside the page. */
+export function sanitizeImageUrl(url?: string): string | undefined {
+  const trimmed = url?.trim()
+  return /^data:image\/(jpeg|png|webp|gif);base64,[a-z\d+/=]+$/i.test(trimmed ?? '') ? trimmed : sanitizeUrl(url)
+}
+
 /**
  * Sanitizes a string to be safely used as a filename across Windows, macOS, and Linux.
  */

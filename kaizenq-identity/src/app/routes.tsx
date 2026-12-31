@@ -1,19 +1,35 @@
-import React, { useEffect } from 'react'
+import React, { Suspense, useEffect } from 'react'
 import { Home } from '../pages/Home.tsx'
-import { Dashboard } from '../pages/Dashboard/index.tsx'
-import { Builder } from '../pages/Builder/index.tsx'
-import { Resume } from '../pages/Resume/index.tsx'
-import { PortfolioPage } from '../pages/Portfolio/index.tsx'
-import { LocalPortfolioPreviewPage } from '../pages/Portfolio/components/preview/LocalPortfolioPreviewPage.tsx'
-import { Settings } from '../pages/Settings/index.tsx'
 import { useApp } from './providers/AppContext.ts'
 import { useAuth } from './providers/AuthContext.tsx'
 import { PageContainer } from '../components/layout/PageContainer.tsx'
-import { PublicPortfolioPage } from '../pages/Portfolio/components/public/PublicPortfolioPage.tsx'
 import { AuthRequiredGate } from '../components/auth/AuthRequiredGate.tsx'
-import { AdminDashboard } from '../pages/Admin/index.tsx'
 import { AdminAccessDenied } from '../pages/Admin/components/AdminAccessDenied.tsx'
 import { AuthPage } from '../pages/Auth/index.tsx'
+import { FlyingPapers } from '../components/brand/FlyingPapers.tsx'
+import { lazyPage } from '../lib/lazyPage.ts'
+
+// Downloaded only when opened, which keeps the landing page light.
+const Dashboard = lazyPage(() => import('../pages/Dashboard/index.tsx').then((m) => m.Dashboard))
+const Builder = lazyPage(() => import('../pages/Builder/index.tsx').then((m) => m.Builder))
+const Resume = lazyPage(() => import('../pages/Resume/index.tsx').then((m) => m.Resume))
+const PortfolioPage = lazyPage(() => import('../pages/Portfolio/index.tsx').then((m) => m.PortfolioPage))
+const LocalPortfolioPreviewPage = lazyPage(() =>
+  import('../pages/Portfolio/components/preview/LocalPortfolioPreviewPage.tsx').then((m) => m.LocalPortfolioPreviewPage),
+)
+const PublicPortfolioPage = lazyPage(() =>
+  import('../pages/Portfolio/components/public/PublicPortfolioPage.tsx').then((m) => m.PublicPortfolioPage),
+)
+const AdminDashboard = lazyPage(() => import('../pages/Admin/index.tsx').then((m) => m.AdminDashboard))
+
+const PageLoading: React.FC<{ label: string }> = ({ label }) => (
+  <div className="min-h-screen flex items-center justify-center bg-[#DCE9FF] overflow-hidden" role="status">
+    <div className="flex flex-col items-center gap-6">
+      <FlyingPapers />
+      <p className="text-base text-[#475569] font-medium">{label}</p>
+    </div>
+  </div>
+)
 
 export type RouteKey =
   | 'home'
@@ -52,24 +68,14 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   if (isAdmin) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7F9FC]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-3 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-[#64748B] font-medium">Routing to Platform Admin Console...</p>
-        </div>
-      </div>
+      <PageLoading label="Routing to Platform Admin Console..." />
     )
   }
 
   // When route strictly requires authentication and session is still initializing:
   if (requireAuth && isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7F9FC]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-3 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-[#64748B] font-medium">Verifying authentication session...</p>
-        </div>
-      </div>
+      <PageLoading label="Checking your session..." />
     )
   }
 
@@ -114,16 +120,10 @@ const AdminProtectedRoute: React.FC<AdminProtectedRouteProps> = ({ children }) =
 
   if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7F9FC]">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-8 h-8 border-3 border-[#2563EB] border-t-transparent rounded-full animate-spin" />
-          <p className="text-xs text-[#64748B] font-medium">Verifying administrator authorization...</p>
-        </div>
-      </div>
+      <PageLoading label="Checking administrator access..." />
     )
   }
 
-  // If already verified as administrator (owner email or owner diagnostic mode), grant entry immediately
   if (isAdmin) {
     return <>{children}</>
   }
@@ -159,7 +159,7 @@ const AdminProtectedRoute: React.FC<AdminProtectedRouteProps> = ({ children }) =
   )
 }
 
-export const AppRoutes: React.FC = () => {
+const CurrentPage: React.FC = () => {
   const {
     currentRoute,
     setCurrentRoute,
@@ -255,12 +255,10 @@ export const AppRoutes: React.FC = () => {
     case 'settings':
       return (
         <ProtectedRoute requireAuth={true} targetRoute="settings" targetRouteName="Account Settings">
-          <PageContainer
-            onOpenAuth={handleOpenAuth}
-            onOpenBuilder={() => handleOpenBuilder('portfolio')}
-          >
-            <Settings onBack={() => setCurrentRoute('home')} />
-          </PageContainer>
+          <Dashboard
+            initialTab="settings"
+            onNavigate={(route) => setCurrentRoute(route as RouteKey)}
+          />
         </ProtectedRoute>
       )
     case 'admin':
@@ -279,3 +277,9 @@ export const AppRoutes: React.FC = () => {
       )
   }
 }
+
+export const AppRoutes: React.FC = () => (
+  <Suspense fallback={<PageLoading label="Loading..." />}>
+    <CurrentPage />
+  </Suspense>
+)

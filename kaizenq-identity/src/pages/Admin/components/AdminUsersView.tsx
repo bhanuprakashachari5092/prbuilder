@@ -17,11 +17,8 @@ import {
   ExternalLink,
 } from 'lucide-react'
 import { adminService, type AdminUserItem, type PaginatedResult, type AdminUserAssets } from '../../../services/adminService.ts'
-import type { AdminConfirmationModalState } from '../types.ts'
 
 interface AdminUsersViewProps {
-  onOpenConfirmation: (state: AdminConfirmationModalState) => void
-  currentAdminId?: string
   initialUserId?: string | null
   globalSearch?: string
   onNavigateToResumes?: (resumeId?: string) => void
@@ -29,8 +26,6 @@ interface AdminUsersViewProps {
 }
 
 export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
-  onOpenConfirmation,
-  currentAdminId,
   initialUserId,
   globalSearch,
   onNavigateToResumes,
@@ -119,34 +114,6 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
     e.preventDefault()
     setCurrentPage(1)
     fetchUsers()
-  }
-
-  const handleRoleToggle = (user: AdminUserItem) => {
-    const isPromoting = !user.isAdmin
-    onOpenConfirmation({
-      isOpen: true,
-      title: isPromoting ? 'Promote User to Platform Administrator?' : 'Revoke Administrator Privileges?',
-      message: isPromoting
-        ? `Are you sure you want to grant administrator access to "${user.displayName}" (${user.email})? This user will have full access to platform statistics, user management, and assets.`
-        : `Are you sure you want to remove administrator privileges from "${user.displayName}" (${user.email})? They will be returned to regular student member permissions.`,
-      confirmLabel: isPromoting ? 'Confirm Promotion' : 'Revoke Privileges',
-      confirmVariant: isPromoting ? 'primary' : 'warning',
-      onConfirm: async () => {
-        const res = await adminService.updateUserRole(
-          user.id,
-          isPromoting,
-          `Administrator role update initiated from admin directory`,
-        )
-        if (res.error) {
-          alert(`Failed to update role: ${res.error.message}`)
-        } else {
-          await fetchUsers()
-          if (selectedUser?.id === user.id) {
-            setSelectedUser({ ...user, isAdmin: isPromoting })
-          }
-        }
-      },
-    })
   }
 
   const handleExportCsv = () => {
@@ -299,7 +266,6 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                 </tr>
               ) : (
                 data.items.map((user) => {
-                  const isCurrentAdmin = currentAdminId === user.id
                   return (
                     <tr
                       key={user.id}
@@ -367,19 +333,6 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                             Profile
                           </button>
 
-                          {!isCurrentAdmin && (
-                            <button
-                              onClick={() => handleRoleToggle(user)}
-                              className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer ${
-                                user.isAdmin
-                                  ? 'bg-rose-50 text-rose-600 hover:bg-rose-100'
-                                  : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
-                              }`}
-                              title={user.isAdmin ? 'Demote from Admin' : 'Promote to Admin'}
-                            >
-                              {user.isAdmin ? 'Demote' : 'Make Admin'}
-                            </button>
-                          )}
                         </div>
                       </td>
                     </tr>
@@ -626,33 +579,6 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                 </div>
               </div>
 
-              {/* Security & Access Management Actions */}
-              <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-                <h4 className="font-semibold text-slate-900 uppercase tracking-wider text-[11px]">
-                  Administrative Privilege
-                </h4>
-                <p className="text-slate-500 text-[11px]">
-                  Administrator role assignment is enforced server-side. Updates are logged to the audit log.
-                </p>
-
-                {currentAdminId !== selectedUser.id ? (
-                  <button
-                    onClick={() => handleRoleToggle(selectedUser)}
-                    className={`w-full py-2.5 rounded-xl font-medium text-xs transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer ${
-                      selectedUser.isAdmin
-                        ? 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100'
-                        : 'bg-blue-600 text-white hover:bg-blue-700 shadow-blue-500/20'
-                    }`}
-                  >
-                    <Shield className="w-3.5 h-3.5" />
-                    {selectedUser.isAdmin ? 'Revoke Administrator Access' : 'Grant Administrator Access'}
-                  </button>
-                ) : (
-                  <div className="p-2.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-700 text-[11px] font-medium text-center">
-                    You are currently signed in with this administrator account.
-                  </div>
-                )}
-              </div>
             </div>
 
             {/* Drawer Footer */}

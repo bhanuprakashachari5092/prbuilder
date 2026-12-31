@@ -1,3 +1,4 @@
+import { isUploadedPicture } from '../../lib/pictures.ts'
 import type { PortfolioData, PortfolioValidationIssues } from './types.ts'
 
 export const RESERVED_SLUGS = [
@@ -56,6 +57,12 @@ export function formatExternalUrl(url?: string): string {
   return `https://${trimmed}`
 }
 
+/** Adds the missing https:// to something typed like "github.com/name". Anything else is left as typed. */
+export function tidyUrl(url: string): string {
+  const typed = url.trim()
+  return /^[^\s/:@]+\.[a-z]{2,}([/?#:].*)?$/i.test(typed) ? `https://${typed}` : typed
+}
+
 export function validatePortfolio(data: PortfolioData): PortfolioValidationIssues {
   const missing: string[] = []
   let emailError: string | undefined
@@ -71,40 +78,40 @@ export function validatePortfolio(data: PortfolioData): PortfolioValidationIssue
   const certCredentialErrors: Record<string, string> = {}
 
   // Profile validation
-  if (!data.profile.fullName.trim()) missing.push('Full Name')
-  if (!data.profile.title.trim()) missing.push('Professional Title')
-  if (!data.profile.shortBio.trim() && !data.profile.aboutMe.trim()) missing.push('Bio or About section')
+  if (!data.profile.fullName.trim()) missing.push('Name')
+  if (!data.profile.title.trim()) missing.push('Job title')
+  if (!data.profile.shortBio.trim() && !data.profile.aboutMe.trim()) missing.push('Short bio')
 
   // Email format check
   if (data.profile.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.profile.email.trim())) {
-    emailError = 'Please enter a valid email format (e.g. name@domain.com)'
+    emailError = 'Check your email address'
   }
 
   // Links validation
   if (data.profile.linkedinUrl && !isValidHttpUrl(data.profile.linkedinUrl)) {
-    linkedinError = 'LinkedIn URL must start with http:// or https://'
+    linkedinError = 'The LinkedIn link must start with https://'
   }
   if (data.profile.githubUrl && !isValidHttpUrl(data.profile.githubUrl)) {
-    githubError = 'GitHub URL must start with http:// or https://'
+    githubError = 'The GitHub link must start with https://'
   }
   if (data.profile.portfolioUrl && !isValidHttpUrl(data.profile.portfolioUrl)) {
-    portfolioUrlError = 'Portfolio URL must start with http:// or https://'
+    portfolioUrlError = 'The website link must start with https://'
   }
   if (data.profile.twitterUrl && !isValidHttpUrl(data.profile.twitterUrl)) {
-    twitterUrlError = 'Social URL must start with http:// or https://'
+    twitterUrlError = 'The social link must start with https://'
   }
   if (data.profile.resumeUrl && !isValidHttpUrl(data.profile.resumeUrl)) {
-    resumeUrlError = 'Resume download URL must start with http:// or https://'
+    resumeUrlError = 'The resume link must start with https://'
   }
 
   // Slug validation
   const cleanSlug = data.profile.slug.trim().toLowerCase()
   if (!cleanSlug) {
-    slugError = 'Slug cannot be empty'
+    slugError = 'Choose your portfolio link'
   } else if (cleanSlug.length < 3 || cleanSlug.length > 48) {
-    slugError = 'Slug must be between 3 and 48 characters'
+    slugError = 'The portfolio link needs 3 to 48 characters'
   } else if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(cleanSlug)) {
-    slugError = 'Slug must only contain lowercase letters, numbers, and hyphens without leading or trailing hyphens'
+    slugError = 'The portfolio link can use small letters, numbers and hyphens inside'
   } else if (RESERVED_SLUGS.includes(cleanSlug)) {
     slugError = `"${cleanSlug}" is a reserved system path`
   }
@@ -115,10 +122,10 @@ export function validatePortfolio(data: PortfolioData): PortfolioValidationIssue
     data.skills.frameworks.length +
     data.skills.tools.length +
     data.skills.otherSkills.length
-  if (totalSkills === 0) missing.push('At least 1 Skill tag')
+  if (totalSkills === 0) missing.push('Skills')
 
   // Projects check
-  if (data.projects.length === 0) missing.push('At least 1 Project')
+  if (data.projects.length === 0) missing.push('A project')
 
   // Project URLs check
   data.projects.forEach((proj) => {
@@ -126,9 +133,9 @@ export function validatePortfolio(data: PortfolioData): PortfolioValidationIssue
       liveUrlErrors[proj.id] = 'Live URL must start with http:// or https://'
     }
     if (proj.githubUrl && !isValidHttpUrl(proj.githubUrl)) {
-      projectGithubErrors[proj.id] = 'GitHub URL must start with http:// or https://'
+      projectGithubErrors[proj.id] = 'The GitHub link must start with https://'
     }
-    if (proj.imageUrl && !isValidHttpUrl(proj.imageUrl)) {
+    if (proj.imageUrl && !isUploadedPicture(proj.imageUrl) && !isValidHttpUrl(proj.imageUrl)) {
       projectImageErrors[proj.id] = 'Image URL must start with http:// or https://'
     }
   })

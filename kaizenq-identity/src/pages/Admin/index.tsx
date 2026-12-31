@@ -394,7 +394,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
         </header>
 
         {/* View Content Container */}
-        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
+        <main className="stage-3d flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
           {activeTab === 'overview' && (
             <AdminOverviewView
               stats={stats}
@@ -411,8 +411,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
 
           {activeTab === 'users' && (
             <AdminUsersView
-              onOpenConfirmation={handleOpenConfirmation}
-              currentAdminId={user?.id}
               initialUserId={selectedUserId}
               globalSearch={searchQuery}
               onNavigateToResumes={(resumeId) => {

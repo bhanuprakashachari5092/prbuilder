@@ -133,7 +133,7 @@ export const PortfolioDownloadButton: React.FC<PortfolioDownloadButtonProps> = (
                 <li>At least one completed project, skill, bio, or experience entry</li>
               </ul>
               <p className="text-[11px] text-[#64748B] pt-1">
-                Tip: You can click <strong>"Load Sample"</strong> in the builder toolbar to immediately test and preview a full developer portfolio!
+                Tip: You can click <strong>"Fill with a sample"</strong> in the builder toolbar to immediately test and preview a full developer portfolio!
               </p>
             </div>
 

@@ -109,7 +109,7 @@ const METADATA_MAP: Record<string, ItemDetails> = {
       'Custom DNS record manager with real-time verification status',
       'Lifetime routing to your PR Builder portfolio',
     ],
-    freeComparison: ['Free kaizenq.me subdomain routing', 'Standard SSL encryption'],
+    freeComparison: ['Free prbuilder.xyz subdomain routing', 'Standard SSL encryption'],
     proComparison: ['Personal top-level domain linking', 'Automated SSL provisioning', 'Zero event eligibility wait'],
     fallbackPaise: 49900,
   },
