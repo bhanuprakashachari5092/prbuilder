@@ -7,6 +7,44 @@ import { PublicPortfolioView } from './PublicPortfolioView.tsx'
 import { portfolioService, type PublishedPortfolioResult } from '../../../../services/portfolioService.ts'
 import { Button } from '../../../../components/ui/Button.tsx'
 import { getApexUrl, getSubdomainFromHostname } from '../../../../lib/domainUtils.ts'
+import { applySeoMetadata, buildProfilePageSchema, DEFAULT_OG_IMAGE, SEO_BASE_URL } from '../../../../lib/seo.ts'
+
+function applyPublishedPortfolioSeo(data: PublishedPortfolioResult, fallbackSlug?: string) {
+  const profile = data.portfolioData.profile
+  const fullName = profile.fullName || 'Professional'
+  const headline = profile.title || 'Developer Portfolio'
+  const bio =
+    profile.shortBio ||
+    profile.aboutMe ||
+    `${fullName} — ${headline}. Interactive portfolio built on PR Builder by Shaivika Groups.`
+  const canonicalUrl = fallbackSlug
+    ? `${SEO_BASE_URL}/p/${data.slug || fallbackSlug}`
+    : typeof window !== 'undefined'
+    ? window.location.href.split('?')[0]
+    : `${SEO_BASE_URL}/p/${data.slug}`
+  // Uploaded photos are stored as text, which share previews cannot open
+  const sharePhoto = /^https?:\/\//.test(profile.photoUrl || '') ? profile.photoUrl : undefined
+  const allowIndexing =
+    (data.portfolioData as { allowIndexing?: boolean }).allowIndexing !== false
+
+  applySeoMetadata({
+    title: `${fullName} — ${headline} | PR Builder`,
+    description: bio.slice(0, 160),
+    canonicalPath: canonicalUrl,
+    robots: allowIndexing ? 'index, follow' : 'noindex, nofollow',
+    ogType: 'profile',
+    ogImage: sharePhoto || DEFAULT_OG_IMAGE,
+    jsonLd: allowIndexing
+      ? buildProfilePageSchema({
+          fullName,
+          headline,
+          bio,
+          url: canonicalUrl,
+          image: sharePhoto,
+        })
+      : undefined,
+  })
+}
 
 export interface PublicPortfolioPageProps {
   slug?: string
@@ -44,11 +82,15 @@ export const PublicPortfolioPage: React.FC<PublicPortfolioPageProps> = ({
 
           if (error || !data) {
             setNotFound(true)
+            applySeoMetadata({
+              title: 'Portfolio Not Found | PR Builder',
+              description: 'This portfolio is private or does not exist.',
+              canonicalPath: `/p/${slug}`,
+              robots: 'noindex, nofollow',
+            })
           } else {
             setPublishedData(data)
-            if (typeof document !== 'undefined') {
-              document.title = `${data.portfolioData.profile.fullName || 'Professional'} | PR Builder`
-            }
+            applyPublishedPortfolioSeo(data, slug)
           }
         })
         .catch(() => {
@@ -71,11 +113,15 @@ export const PublicPortfolioPage: React.FC<PublicPortfolioPageProps> = ({
 
           if (error || !data) {
             setNotFound(true)
+            applySeoMetadata({
+              title: 'Portfolio Not Found | PR Builder',
+              description: 'This portfolio is private or does not exist.',
+              canonicalPath: `/p/${slug}`,
+              robots: 'noindex, nofollow',
+            })
           } else {
             setPublishedData(data)
-            if (typeof document !== 'undefined') {
-              document.title = `${data.portfolioData.profile.fullName || 'Professional'} | PR Builder`
-            }
+            applyPublishedPortfolioSeo(data, slug)
           }
         })
         .catch(() => {

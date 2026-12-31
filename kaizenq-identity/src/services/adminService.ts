@@ -4,6 +4,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  limit,
   orderBy,
   query,
   updateDoc,
@@ -497,10 +498,10 @@ export const adminService = {
       const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
 
       const [profilesSnap, resumesSnap, portfoliosSnap, eventsSnap, payRes] = await Promise.all([
-        getDocs(collection(db, 'profiles')),
-        getDocs(collection(db, 'resumes')),
-        getDocs(collection(db, 'portfolios')),
-        getDocs(collection(db, 'analytics_events')),
+        getDocs(query(collection(db, 'profiles'), limit(1000))),
+        getDocs(query(collection(db, 'resumes'), limit(1000))),
+        getDocs(query(collection(db, 'portfolios'), limit(1000))),
+        getDocs(query(collection(db, 'analytics_events'), limit(1000))),
         paymentService.getAdminPaymentAnalytics(),
       ])
 
@@ -630,9 +631,9 @@ export const adminService = {
 
     try {
       const [profilesSnap, resumesSnap, portfoliosSnap] = await Promise.all([
-        getDocs(collection(db, 'profiles')),
-        getDocs(collection(db, 'resumes')),
-        getDocs(collection(db, 'portfolios')),
+        getDocs(query(collection(db, 'profiles'), limit(1000))),
+        getDocs(query(collection(db, 'resumes'), limit(1000))),
+        getDocs(query(collection(db, 'portfolios'), limit(1000))),
       ])
 
       const byDate = new Map(zeroSeries.map((pt) => [pt.date, { ...pt }]))
@@ -665,7 +666,7 @@ export const adminService = {
   },
 
   /**
-   * Fetch paginated registered users directory from Supabase
+   * Fetch paginated registered users directory from Cloud Firestore
    */
   async getUsers(params: {
     search?: string
@@ -690,7 +691,7 @@ export const adminService = {
     }
 
     try {
-      const snaps = await getDocs(collection(db, 'profiles'))
+      const snaps = await getDocs(query(collection(db, 'profiles'), limit(500)))
       let items: AdminUserItem[] = snaps.docs.map((d) => {
         const r = d.data() as Record<string, any>
         return {
@@ -737,7 +738,7 @@ export const adminService = {
   },
 
   /**
-   * Fetch paginated resumes directory from Supabase
+   * Fetch paginated resumes directory from Cloud Firestore
    */
   async getResumes(params: {
     search?: string
@@ -762,7 +763,7 @@ export const adminService = {
     }
 
     try {
-      const snaps = await getDocs(collection(db, 'resumes'))
+      const snaps = await getDocs(query(collection(db, 'resumes'), limit(500)))
       let items: AdminResumeItem[] = snaps.docs.map((d) => {
         const r = d.data() as Record<string, any>
         return {
@@ -805,7 +806,7 @@ export const adminService = {
   },
 
   /**
-   * Fetch paginated portfolios directory from Supabase
+   * Fetch paginated portfolios directory from Cloud Firestore
    */
   async getPortfolios(params: {
     search?: string
@@ -831,7 +832,7 @@ export const adminService = {
     }
 
     try {
-      const snaps = await getDocs(collection(db, 'portfolios'))
+      const snaps = await getDocs(query(collection(db, 'portfolios'), limit(500)))
       let items: AdminPortfolioItem[] = snaps.docs.map((d) => {
         const p = d.data() as Record<string, any>
         const rawData = isRecord(p.portfolio_data) ? (p.portfolio_data as Record<string, unknown>) : {}
@@ -936,7 +937,7 @@ export const adminService = {
     }
 
     try {
-      const q = query(collection(db, 'admin_audit_logs'), orderBy('created_at', 'desc'))
+      const q = query(collection(db, 'admin_audit_logs'), orderBy('created_at', 'desc'), limit(500))
       const snaps = await getDocs(q)
       let items: AdminAuditLogItem[] = snaps.docs.map((d) => {
         const log = d.data() as Record<string, any>

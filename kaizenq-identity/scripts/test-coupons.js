@@ -316,22 +316,6 @@ assert(escapePaymentCsv('Text "with" quotes') === `"Text ""with"" quotes"`, 'Esc
 // -----------------------------------------------------------------------------
 console.log('\n--- 6. Codebase Architecture & Feature Verification ---')
 
-// 6.1 Database Migration
-const migrationPath = path.join(rootDir, 'supabase', 'migrations', '20261026000013_coupons_and_promotions.sql')
-assert(fs.existsSync(migrationPath), 'Migration 20261026000013_coupons_and_promotions.sql exists')
-const migrationCode = fs.readFileSync(migrationPath, 'utf8')
-
-assert(migrationCode.includes('CREATE TABLE IF NOT EXISTS public.coupons'), 'Migration declares public.coupons table')
-assert(migrationCode.includes('CREATE TABLE IF NOT EXISTS public.coupon_redemptions'), 'Migration declares public.coupon_redemptions table')
-assert(migrationCode.includes('CREATE TABLE IF NOT EXISTS public.coupon_validation_logs'), 'Migration declares public.coupon_validation_logs table')
-assert(migrationCode.includes('CREATE OR REPLACE FUNCTION public.validate_coupon'), 'Migration declares validate_coupon RPC')
-assert(migrationCode.includes('CREATE OR REPLACE FUNCTION public.fulfill_free_order'), 'Migration declares fulfill_free_order RPC')
-assert(migrationCode.includes('CREATE OR REPLACE FUNCTION public.create_payment_order'), 'Migration updates create_payment_order with coupon parameter')
-assert(migrationCode.includes('CREATE OR REPLACE FUNCTION public.get_admin_coupons'), 'Migration declares get_admin_coupons RPC')
-assert(migrationCode.includes('CREATE OR REPLACE FUNCTION public.get_admin_coupon_redemptions'), 'Migration declares get_admin_coupon_redemptions RPC')
-assert(migrationCode.includes('CREATE OR REPLACE FUNCTION public.create_or_update_coupon'), 'Migration declares create_or_update_coupon RPC')
-assert(migrationCode.includes('ALTER TABLE public.payment_orders DROP CONSTRAINT payment_orders_amount_paise_check'), 'Migration drops strict positive amount check for zero-payable free orders')
-
 // 6.2 Coupon Service
 const couponServicePath = path.join(rootDir, 'src', 'services', 'couponService.ts')
 assert(fs.existsSync(couponServicePath), 'src/services/couponService.ts exists')

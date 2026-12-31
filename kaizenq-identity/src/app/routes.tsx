@@ -8,6 +8,8 @@ import { AdminAccessDenied } from '../pages/Admin/components/AdminAccessDenied.t
 import { AuthPage } from '../pages/Auth/index.tsx'
 import { FlyingPapers } from '../components/brand/FlyingPapers.tsx'
 import { lazyPage } from '../lib/lazyPage.ts'
+import { applySeoMetadata, PRIVATE_ROUTE_SEO } from '../lib/seo.ts'
+import { MARKETING_PAGES, type MarketingRouteKey } from '../pages/Marketing/landingPagesData.ts'
 
 // Downloaded only when opened, which keeps the landing page light.
 const Dashboard = lazyPage(() => import('../pages/Dashboard/index.tsx').then((m) => m.Dashboard))
@@ -21,6 +23,13 @@ const PublicPortfolioPage = lazyPage(() =>
   import('../pages/Portfolio/components/public/PublicPortfolioPage.tsx').then((m) => m.PublicPortfolioPage),
 )
 const AdminDashboard = lazyPage(() => import('../pages/Admin/index.tsx').then((m) => m.AdminDashboard))
+
+const SeoLandingPage = lazyPage(() =>
+  import('../pages/Marketing/SeoLandingPage.tsx').then((m) => m.SeoLandingPage),
+)
+const BlogIndexPage = lazyPage(() => import('../pages/Blog/index.tsx').then((m) => m.BlogIndexPage))
+const BlogPostPage = lazyPage(() => import('../pages/Blog/BlogPostPage.tsx').then((m) => m.BlogPostPage))
+const NotFoundPage = lazyPage(() => import('../pages/NotFound/index.tsx').then((m) => m.NotFoundPage))
 
 const PageLoading: React.FC<{ label: string }> = ({ label }) => (
   <div className="min-h-screen flex items-center justify-center bg-[#DCE9FF] overflow-hidden" role="status">
@@ -170,6 +179,13 @@ const CurrentPage: React.FC = () => {
   } = useApp()
   const { user } = useAuth()
 
+  useEffect(() => {
+    const privateSeo = PRIVATE_ROUTE_SEO[currentRoute]
+    if (privateSeo) {
+      applySeoMetadata(privateSeo)
+    }
+  }, [currentRoute])
+
   const handleOpenAuth = (mode: 'signin' | 'signup' = 'signup') => {
     setAuthMode(mode)
     setIsAuthOpen(true)
@@ -185,7 +201,23 @@ const CurrentPage: React.FC = () => {
     setCurrentRoute(target)
   }
 
+  const publicPageProps = {
+    onOpenAuth: handleOpenAuth,
+    onOpenBuilder: () => handleOpenBuilder('portfolio'),
+  }
+
+  if (currentRoute in MARKETING_PAGES) {
+    return <SeoLandingPage pageKey={currentRoute as MarketingRouteKey} {...publicPageProps} />
+  }
+  if (currentRoute.startsWith('blog/')) {
+    return <BlogPostPage slug={currentRoute.slice('blog/'.length)} {...publicPageProps} />
+  }
+
   switch (currentRoute) {
+    case 'blog':
+      return <BlogIndexPage {...publicPageProps} />
+    case 'not-found':
+      return <NotFoundPage {...publicPageProps} />
     case 'auth':
       return (
         <AuthPage
