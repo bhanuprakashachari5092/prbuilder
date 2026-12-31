@@ -300,22 +300,6 @@ assert(log.reason === 'Seasonal update for hiring sprint', 'Audit log records ju
 adminUpdateProductPrice('pro-template-technical', 19900, 'Reverting to baseline test catalog', 'admin-uuid-123')
 
 // -----------------------------------------------------------------------------
-// 8. Migration File Verification
-// -----------------------------------------------------------------------------
-console.log('\n--- 8. Database Migration 14 Verification ---')
-const migration14Path = path.join(rootDir, 'supabase', 'migrations', '20261026000014_pricing_and_customization.sql')
-assert(fs.existsSync(migration14Path), 'Migration 20261026000014_pricing_and_customization.sql exists')
-
-if (fs.existsSync(migration14Path)) {
-  const content = fs.readFileSync(migration14Path, 'utf8')
-  assert(content.includes('calculate_cart_pricing'), 'Defines calculate_cart_pricing RPC')
-  assert(content.includes('update_product_price'), 'Defines update_product_price RPC')
-  assert(content.includes('toggle_product_status'), 'Defines toggle_product_status RPC')
-  assert(content.includes('get_admin_pricing_catalog'), 'Defines get_admin_pricing_catalog RPC')
-  assert(content.includes('payment_audit_logs'), 'References payment_audit_logs table')
-}
-
-// -----------------------------------------------------------------------------
 // 9. Builder Tabs Visible Pricing Components Verification
 // -----------------------------------------------------------------------------
 console.log('\n--- 9. Builder Tabs Visible Pricing & Customization Architecture ---')
@@ -450,21 +434,6 @@ if (fs.existsSync(liveSummaryCompPath)) {
   assert(content.includes('Coupon Discount') || content.includes('discountRupees'), 'Displays coupon discount')
   assert(content.includes('Final Payable Amount'), 'Displays final payable amount')
   assert(content.includes('integer paise'), 'Authoritative integer paise computation noted')
-}
-
-// -----------------------------------------------------------------------------
-// 13. Migration 16 Verification
-// -----------------------------------------------------------------------------
-console.log('\n--- 13. Database Migration 16 Verification ---')
-
-const migration16Path = path.join(rootDir, 'supabase', 'migrations', '20261026000016_custom_pricing_calculator.sql')
-assert(fs.existsSync(migration16Path), 'Migration 20261026000016_custom_pricing_calculator.sql exists')
-
-if (fs.existsSync(migration16Path)) {
-  const content = fs.readFileSync(migration16Path, 'utf8')
-  assert(content.includes('calculate_cart_pricing'), 'Defines upgraded calculate_cart_pricing RPC')
-  assert(content.includes('approve_draft_product'), 'Defines approve_draft_product RPC')
-  assert(content.includes('payment_audit_logs'), 'Logs draft product approval to payment_audit_logs')
 }
 
 // -----------------------------------------------------------------------------

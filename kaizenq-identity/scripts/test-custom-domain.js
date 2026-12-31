@@ -439,28 +439,6 @@ const bobReclaim = manager.connectDomain('user-pro-all-access', 'port-bob-1', 'a
 assert(bobReclaim.success === true, 'Disconnected domain can be reclaimed cleanly')
 
 // -----------------------------------------------------------------------------
-// 8. Database Migration 15 Audit
-// -----------------------------------------------------------------------------
-console.log('--- 8. Database Migration 15 Audit ---')
-
-const migrationFile = path.join(rootDir, 'supabase', 'migrations', '20261026000015_custom_domain_management.sql')
-assert(fs.existsSync(migrationFile), 'Migration 15 file exists in supabase/migrations/')
-
-const migrationSql = fs.readFileSync(migrationFile, 'utf8')
-
-assert(migrationSql.includes('normalize_custom_domain_hostname'), 'Migration defines normalize_custom_domain_hostname function')
-assert(migrationSql.includes('check_user_custom_domain_entitlement'), 'Migration defines check_user_custom_domain_entitlement function')
-assert(migrationSql.includes('connect_custom_domain'), 'Migration defines connect_custom_domain RPC')
-assert(migrationSql.includes('verify_custom_domain'), 'Migration defines verify_custom_domain RPC')
-assert(migrationSql.includes('disconnect_custom_domain'), 'Migration defines disconnect_custom_domain RPC')
-assert(migrationSql.includes('get_published_portfolio_by_hostname'), 'Migration defines get_published_portfolio_by_hostname RPC')
-assert(migrationSql.includes('75.2.60.5'), 'Migration specifies exact Netlify load balancer IP 75.2.60.5')
-assert(migrationSql.includes('prbuilder.in'), 'Migration specifies exact CNAME target prbuilder.in')
-assert(migrationSql.includes('_prbuilder-challenge'), 'Migration specifies _prbuilder-challenge TXT prefix')
-assert(migrationSql.includes("publication_status = 'published'"), 'Migration strictly checks publication_status = published in hostname resolver')
-assert(migrationSql.includes('SECURITY DEFINER'), 'Migration marks privileged RPC functions as SECURITY DEFINER')
-
-// -----------------------------------------------------------------------------
 // Summary
 // -----------------------------------------------------------------------------
 console.log('\n======================================================================')

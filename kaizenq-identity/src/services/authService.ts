@@ -10,6 +10,8 @@ import {
   updateProfile as firebaseUpdateProfile,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   onAuthStateChanged,
   type ActionCodeSettings,
   type User as FirebaseUser,
@@ -403,6 +405,17 @@ export const authService = {
         error: null,
       }
     } catch (err) {
+      const code = (err as { code?: string })?.code || ''
+      if (code === 'auth/popup-blocked' || code === 'auth/operation-not-supported-in-this-environment') {
+        try {
+          const provider = new GoogleAuthProvider()
+          provider.setCustomParameters({ prompt: 'select_account' })
+          await signInWithRedirect(auth, provider)
+          return { targetRoute, error: null }
+        } catch (redirectErr) {
+          return { error: mapFirebaseAuthError(redirectErr) }
+        }
+      }
       return { error: mapFirebaseAuthError(err) }
     }
   },
@@ -471,6 +484,7 @@ export const authService = {
       return { session: null, error: null }
     }
     try {
+      await getRedirectResult(auth).catch(() => null)
       await auth.authStateReady()
       const fbUser = auth.currentUser
       if (!fbUser) return { session: null, error: null }

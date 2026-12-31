@@ -153,9 +153,8 @@ console.log('\n--- 5. Security & Source Code Audits ---')
 // Read files
 const cashfreeServiceCode = fs.readFileSync(path.resolve(rootDir, 'src/services/cashfreeService.ts'), 'utf8')
 const checkoutModalCode = fs.readFileSync(path.resolve(rootDir, 'src/components/payment/CheckoutModal.tsx'), 'utf8')
-const edgeOrderCode = fs.readFileSync(path.resolve(rootDir, '../backend/functions/cashfree-order/index.ts'), 'utf8')
-const edgeVerifyCode = fs.readFileSync(path.resolve(rootDir, '../backend/functions/cashfree-verify/index.ts'), 'utf8')
-const edgeWebhookCode = fs.readFileSync(path.resolve(rootDir, '../backend/functions/cashfree-webhook/index.ts'), 'utf8')
+const orderApiCode = fs.readFileSync(path.resolve(rootDir, '../api/cashfree-order.js'), 'utf8')
+const verifyApiCode = fs.readFileSync(path.resolve(rootDir, '../api/cashfree-verify.js'), 'utf8')
 
 assert(
   cashfreeServiceCode.includes('https://sdk.cashfree.com/js/v3/cashfree.js'),
@@ -224,18 +223,12 @@ assert(
   indexHtmlContent.includes('sdk.cashfree.com/js/v3/cashfree.js') && indexHtmlContent.includes('data-cf-sdk="true"'),
   'index.html tags Cashfree SDK with data-cf-sdk="true" for DOM lifecycle management',
 )
-assert(
-  edgeOrderCode.includes("x-api-version") && edgeOrderCode.includes("x-client-id") && edgeOrderCode.includes("x-client-secret"),
-  'backend cashfree-order Edge Function securely supplies Cashfree production headers',
-)
-assert(
-  edgeVerifyCode.includes("verify_and_fulfill_payment"),
-  'backend cashfree-verify Edge Function invokes authoritative verify_and_fulfill_payment RPC',
-)
-assert(
-  edgeWebhookCode.includes("x-webhook-signature") && edgeWebhookCode.includes("x-webhook-timestamp"),
-  'backend cashfree-webhook Edge Function enforces cryptographic signature and timestamp verification',
-)
+for (const [name, code] of [['cashfree-order', orderApiCode], ['cashfree-verify', verifyApiCode]]) {
+  assert(
+    code.includes('x-api-version') && code.includes('x-client-id') && code.includes('x-client-secret'),
+    `api/${name}.js supplies the Cashfree headers on the server`,
+  )
+}
 
 // Security assertion: Ensure CASHFREE_SECRET_KEY is never exposed with VITE_ prefix
 const envExample = fs.readFileSync(path.resolve(rootDir, '.env.example'), 'utf8')

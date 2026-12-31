@@ -16,6 +16,24 @@ const PAPER_PHRASES_NARROW: PaperLine[][] = [
   [POWERED_BY, ...SITE_CONFIG.parentCompany.split(' ').map((text) => ({ text }))],
 ]
 
+/** A real link, so search engines can follow it, that opens the page without a reload. */
+const PageLink: React.FC<{ route: string; children: React.ReactNode }> = ({ route, children }) => {
+  const { setCurrentRoute } = useApp()
+  return (
+    <a
+      href={`/${route}`}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return
+        e.preventDefault()
+        setCurrentRoute(route)
+      }}
+      className="hover:text-[#111827] transition-colors"
+    >
+      {children}
+    </a>
+  )
+}
+
 export const Footer: React.FC = () => {
   const { setCurrentRoute } = useApp()
   const goToSection = useHomeSection()
@@ -88,15 +106,6 @@ export const Footer: React.FC = () => {
                   How It Works
                 </button>
               </li>
-            </ul>
-          </div>
-
-          {/* Resources */}
-          <div>
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#111827] mb-4">
-              Resources
-            </h4>
-            <ul className="space-y-2.5 text-xs sm:text-sm text-[#64748B]">
               <li>
                 <a href="/portfolio-view.html" className="hover:text-[#111827] transition-colors">
                   Sample portfolio
@@ -107,10 +116,41 @@ export const Footer: React.FC = () => {
                   Sample resume
                 </a>
               </li>
+            </ul>
+          </div>
+
+          {/* Resources */}
+          <div>
+            <h4 className="text-xs font-semibold uppercase tracking-wider text-[#111827] mb-4">
+              Solutions &amp; Guides
+            </h4>
+            <ul className="space-y-2.5 text-xs sm:text-sm text-[#64748B]">
               <li>
-                <a href="/PR_BUILDER_PROJECT_DOCUMENTATION.pdf" className="hover:text-[#111827] transition-colors">
-                  Documentation (PDF)
-                </a>
+                <PageLink route="ats-resume-builder">ATS Resume Builder</PageLink>
+              </li>
+              <li>
+                <PageLink route="ai-resume-builder">AI Resume Builder</PageLink>
+              </li>
+              <li>
+                <PageLink route="developer-portfolio">Developer Portfolio</PageLink>
+              </li>
+              <li>
+                <PageLink route="custom-domain">Custom Domains</PageLink>
+              </li>
+              <li>
+                <PageLink route="for-students">For Students</PageLink>
+              </li>
+              <li>
+                <PageLink route="for-developers">For Developers</PageLink>
+              </li>
+              <li>
+                <PageLink route="india">Careers in India</PageLink>
+              </li>
+              <li>
+                <PageLink route="global">Global Careers</PageLink>
+              </li>
+              <li>
+                <PageLink route="blog">Career Blog</PageLink>
               </li>
             </ul>
           </div>
@@ -118,9 +158,18 @@ export const Footer: React.FC = () => {
           {/* Legal & Compliance */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-[#111827] mb-4">
-              Legal & Support
+              Company &amp; Legal
             </h4>
             <ul className="space-y-2.5 text-xs sm:text-sm text-[#64748B]">
+              <li>
+                <PageLink route="pricing">Pricing</PageLink>
+              </li>
+              <li>
+                <PageLink route="about">About Shaivika Groups</PageLink>
+              </li>
+              <li>
+                <PageLink route="contact">Contact Support</PageLink>
+              </li>
               <li>
                 <a href="/privacy" className="hover:text-[#111827] transition-colors text-[#64748B]">
                   Privacy Policy
@@ -129,6 +178,11 @@ export const Footer: React.FC = () => {
               <li>
                 <a href="/terms" className="hover:text-[#111827] transition-colors text-[#64748B]">
                   Terms of Service
+                </a>
+              </li>
+              <li>
+                <a href="/PR_BUILDER_PROJECT_DOCUMENTATION.pdf" className="hover:text-[#111827] transition-colors">
+                  Documentation (PDF)
                 </a>
               </li>
               <li>

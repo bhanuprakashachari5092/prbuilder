@@ -4,6 +4,21 @@ import { AuthProvider } from './AuthContext.tsx'
 import { getSubdomainFromHostname, isCustomDomainHost } from '../../lib/domainUtils.ts'
 import { authService } from '../../services/authService.ts'
 
+export const PUBLIC_SEO_ROUTES = [
+  'ats-resume-builder',
+  'ai-resume-builder',
+  'developer-portfolio',
+  'custom-domain',
+  'for-students',
+  'for-developers',
+  'pricing',
+  'about',
+  'contact',
+  'blog',
+  'india',
+  'global',
+] as const
+
 export const VALID_ROUTES = [
   'home',
   'auth',
@@ -16,13 +31,15 @@ export const VALID_ROUTES = [
   'public-portfolio',
   'settings',
   'admin',
+  'not-found',
+  ...PUBLIC_SEO_ROUTES,
 ] as const
 
 export type ValidRoute = (typeof VALID_ROUTES)[number]
 
 export function sanitizeRoute(route: string | null | undefined): string {
   if (!route || typeof route !== 'string') return 'home'
-  const trimmed = route.trim()
+  const trimmed = route.trim().replace(/^\/+/, '')
   if (
     trimmed.includes('://') ||
     trimmed.startsWith('//') ||
@@ -30,12 +47,22 @@ export function sanitizeRoute(route: string | null | undefined): string {
     trimmed.startsWith('javascript:') ||
     trimmed.startsWith('data:') ||
     trimmed.startsWith('vbscript:') ||
-    trimmed.includes('/') ||
     trimmed.includes('\\')
   ) {
     return 'home'
   }
+  if (trimmed.startsWith('blog/') && /^blog\/[a-z0-9-]+$/i.test(trimmed)) {
+    return trimmed
+  }
+  if (trimmed.includes('/')) {
+    return 'not-found'
+  }
   return VALID_ROUTES.includes(trimmed as ValidRoute) ? trimmed : 'home'
+}
+
+/** Pages with an address of their own, so that search engines can list them. */
+function isPathRoute(route: string): boolean {
+  return route.startsWith('blog/') || PUBLIC_SEO_ROUTES.includes(route as (typeof PUBLIC_SEO_ROUTES)[number])
 }
 
 /** Works out which page the current address stands for. */
@@ -53,8 +80,13 @@ function resolveRoute(): string {
   if (authUrl.isOAuthCallback || authUrl.isRecovery || authUrl.isSignupConfirmation) return 'auth'
 
   const params = new URLSearchParams(search)
-  const path = pathname.replace(/^\/+/, '').split('/')[0]
-  if (VALID_ROUTES.includes(path as ValidRoute)) return path
+  const path = pathname.replace(/^\/+|\/+$/g, '')
+  if (path.startsWith('blog/')) return sanitizeRoute(path)
+  if (path && path !== 'index.html') {
+    // Only sign-in and admin have addresses below them, such as /auth/callback
+    const page = path.replace(/^(auth|admin)\/.*$/, '$1')
+    return VALID_ROUTES.includes(page as ValidRoute) ? page : 'not-found'
+  }
   // Return address used by Cashfree after a payment
   if (params.has('order_id')) return 'dashboard'
   return sanitizeRoute(params.get('route'))
@@ -102,16 +134,23 @@ export const AppProviders: React.FC<{ children: React.ReactNode }> = ({ children
 
   const setCurrentRoute = useCallback((newRoute: string) => {
     const safeRoute = sanitizeRoute(newRoute)
-    if (safeRoute !== 'public-portfolio') {
-      // Pages live at "/?route=name". Leaving an old path such as /dashboard in the
-      // address would open the wrong page after a reload.
+    if (safeRoute !== 'public-portfolio' && safeRoute !== 'not-found') {
+      // Pages people find in search live at "/name", all others at "/?route=name".
+      // Leaving an old path such as /dashboard in the address would open the wrong
+      // page after a reload.
       const isSamePage = resolveRoute() === safeRoute
       const params = new URLSearchParams(window.location.search)
       ONE_TIME_PARAMS.forEach((name) => params.delete(name))
-      if (safeRoute === 'home') params.delete('route')
+      if (safeRoute === 'home' || isPathRoute(safeRoute)) params.delete('route')
       else params.set('route', safeRoute)
       const query = params.toString()
-      window.history[isSamePage ? 'replaceState' : 'pushState']({ route: safeRoute }, '', query ? `/?${query}` : '/')
+      const path = isPathRoute(safeRoute) ? `/${safeRoute}` : '/'
+      window.history[isSamePage ? 'replaceState' : 'pushState'](
+        { route: safeRoute },
+        '',
+        query ? `${path}?${query}` : path,
+      )
+      if (isPathRoute(safeRoute)) window.scrollTo(0, 0)
     }
     setCurrentRouteState(safeRoute)
   }, [])

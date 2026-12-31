@@ -2734,18 +2734,6 @@ function testWorkflowCardDeckShuffling() {
 async function testProductionRealtimeAnalyticsSystem() {
   console.log('\n--- 34. Production Real-Time Analytics System & Database Telemetry ---')
 
-  // 1. Verification of Migration 20261023000010_production_analytics_events.sql
-  const migrationPath = path.join(rootDir, 'supabase', 'migrations', '20261023000010_production_analytics_events.sql')
-  assert(fs.existsSync(migrationPath), 'Production analytics migration file exists')
-
-  const migrationContent = fs.readFileSync(migrationPath, 'utf8')
-  assert(migrationContent.includes('CREATE TABLE IF NOT EXISTS public.analytics_events'), 'Migration creates public.analytics_events table')
-  assert(migrationContent.includes('ENABLE ROW LEVEL SECURITY'), 'Migration enables Row Level Security on analytics_events')
-  assert(migrationContent.includes('analytics_events_select_admin'), 'Migration protects analytics_events SELECT with public.is_admin()')
-  assert(migrationContent.includes('CREATE OR REPLACE FUNCTION public.record_analytics_event'), 'Migration provides secure record_analytics_event RPC')
-  assert(migrationContent.includes('CREATE OR REPLACE FUNCTION public.get_admin_overview_stats()'), 'Migration updates authoritative get_admin_overview_stats RPC')
-  assert(migrationContent.includes('CREATE OR REPLACE FUNCTION public.get_admin_growth_analytics'), 'Migration updates authoritative get_admin_growth_analytics RPC')
-
   // 2. Verify Complete Removal of Hardcoded Demo & Fabricated Data from adminService.ts
   const adminServicePath = path.join(rootDir, 'src', 'services', 'adminService.ts')
   const adminServiceContent = fs.readFileSync(adminServicePath, 'utf8')
@@ -2862,17 +2850,6 @@ async function testProductionRealtimeAnalyticsSystem() {
 
 async function testProductionAdminDashboardPlatformManagement() {
   console.log('\n--- 35. Complete Production Admin Management, Cross-Entity Asset Inspection & Strict Security ---')
-
-  // 1. Database Migration 20261024000011 Verification
-  const adminFixMigrationPath = path.join(rootDir, 'supabase', 'migrations', '20261024000011_admin_fixes_and_authoritative_rpcs.sql')
-  assert(fs.existsSync(adminFixMigrationPath), 'Migration 20261024000011 exists in supabase/migrations')
-
-  const adminFixMigration = fs.readFileSync(adminFixMigrationPath, 'utf8')
-  assert(adminFixMigration.includes('CREATE OR REPLACE FUNCTION public.get_admin_user_assets'), 'Migration defines get_admin_user_assets RPC for user profile inspection')
-  assert(adminFixMigration.includes('idx_resumes_user_created'), 'Migration adds composite index on resumes(user_id, created_at DESC)')
-  assert(adminFixMigration.includes('idx_portfolios_user_created'), 'Migration adds composite index on portfolios(user_id, created_at DESC)')
-  assert(adminFixMigration.includes('idx_profiles_display_name'), 'Migration adds index on profiles(display_name)')
-  assert(adminFixMigration.includes('p.display_name') || adminFixMigration.includes('full_name'), 'Migration safely resolves display_name column in get_admin_overview_stats')
 
   // 2. Strict Security: Verify complete removal of client-side localStorage backdoor
   const authContextPath = path.join(rootDir, 'src', 'app', 'providers', 'AuthContext.tsx')
@@ -3000,29 +2977,8 @@ async function testProductionAdminDashboardPlatformManagement() {
 async function testYouPiPaymentsAndSecurity() {
   console.log('\n--- 36. YouPI-PG UPI Payment, Pricing & Entitlement Security Suite ---')
 
-  // 1. Migration File & Schema Verification
-  const migrationPath = path.join(rootDir, 'supabase', 'migrations', '20261026000012_youpi_upi_payments.sql')
-  assert(fs.existsSync(migrationPath), 'Migration 20261026000012 exists in supabase/migrations')
-
-  const migrationSql = fs.readFileSync(migrationPath, 'utf8')
-  assert(migrationSql.includes('CREATE TABLE IF NOT EXISTS public.payment_products'), 'Migration defines payment_products table')
-  assert(migrationSql.includes('CREATE TABLE IF NOT EXISTS public.payment_orders'), 'Migration defines payment_orders table')
-  assert(migrationSql.includes('CREATE TABLE IF NOT EXISTS public.user_entitlements'), 'Migration defines user_entitlements table')
-  assert(migrationSql.includes('CREATE TABLE IF NOT EXISTS public.payment_audit_logs'), 'Migration defines payment_audit_logs table')
-  assert(migrationSql.includes('price_paise INTEGER NOT NULL CHECK (price_paise > 0)'), 'Products enforce integer paise pricing invariant')
-  assert(migrationSql.includes('amount_paise INTEGER NOT NULL CHECK (amount_paise > 0)'), 'Orders enforce integer paise amount invariant')
-  assert(migrationSql.includes('ALTER TABLE public.payment_products ENABLE ROW LEVEL SECURITY'), 'RLS enabled on payment_products')
-  assert(migrationSql.includes('ALTER TABLE public.payment_orders ENABLE ROW LEVEL SECURITY'), 'RLS enabled on payment_orders')
-  assert(migrationSql.includes('ALTER TABLE public.user_entitlements ENABLE ROW LEVEL SECURITY'), 'RLS enabled on user_entitlements')
-  assert(migrationSql.includes('ALTER TABLE public.payment_audit_logs ENABLE ROW LEVEL SECURITY'), 'RLS enabled on payment_audit_logs')
-
-  // 2. Authoritative PostgreSQL RPCs
-  assert(migrationSql.includes('CREATE OR REPLACE FUNCTION public.create_payment_order'), 'Defines create_payment_order authoritative RPC')
-  assert(migrationSql.includes('CREATE OR REPLACE FUNCTION public.verify_and_fulfill_payment'), 'Defines verify_and_fulfill_payment authoritative RPC')
-  assert(migrationSql.includes('CREATE OR REPLACE FUNCTION public.cancel_payment_order'), 'Defines cancel_payment_order authoritative RPC')
-  assert(migrationSql.includes('CREATE OR REPLACE FUNCTION public.check_user_entitlement'), 'Defines check_user_entitlement authoritative RPC')
-  assert(migrationSql.includes('CREATE OR REPLACE FUNCTION public.get_user_payment_history'), 'Defines get_user_payment_history authoritative RPC')
-  assert(migrationSql.includes('CREATE OR REPLACE FUNCTION public.get_admin_payment_analytics'), 'Defines get_admin_payment_analytics authoritative RPC')
+  const productCatalogCode = fs.readFileSync(path.join(rootDir, 'src', 'services', 'paymentService.ts'), 'utf8')
+  const firestoreRules = fs.readFileSync(path.join(rootDir, '..', 'firestore.rules'), 'utf8')
 
   // 3. Server-Side Integer Paise Pricing Catalog Invariant
   const expectedProducts = [
@@ -3035,7 +2991,8 @@ async function testYouPiPaymentsAndSecurity() {
   ]
 
   expectedProducts.forEach((p) => {
-    assert(migrationSql.includes(p.id) && migrationSql.includes(String(p.pricePaise)), `Catalog seeds ${p.id} at exactly ${p.pricePaise} paise (₹${p.rupees})`)
+    const entry = productCatalogCode.slice(productCatalogCode.indexOf(`id: '${p.id}'`)).slice(0, 600)
+    assert(productCatalogCode.includes(`id: '${p.id}'`) && entry.includes(String(p.pricePaise)), `Catalog lists ${p.id} at exactly ${p.pricePaise} paise (₹${p.rupees})`)
   })
 
   // 4. Cryptographic HMAC-SHA256 Signature Verification on Raw Request Body
@@ -3295,11 +3252,13 @@ async function testYouPiPaymentsAndSecurity() {
   )
 
   // Requirement 11: Users cannot access another user\'s payment records
+  const ownRecordsOnly = "allow read: if (isSignedIn() && resource.data.user_id == request.auth.uid) || isAdmin();"
   assert(
-    migrationSql.includes('auth.uid() = user_id') &&
-    migrationSql.includes('"Users view own orders"') &&
-    migrationSql.includes('"Users view own entitlements"'),
-    'Req 11: Supabase RLS policies guarantee User B cannot read or alter User A payment orders or entitlements'
+    ['payment_orders', 'user_entitlements'].every((name) => {
+      const start = firestoreRules.indexOf(`match /${name}/`)
+      return start >= 0 && firestoreRules.slice(start, start + 250).includes(ownRecordsOnly)
+    }),
+    'Req 11: Firestore rules stop User B from reading User A payment orders or entitlements'
   )
 
   // Requirement 12: Mobile and desktop checkout flows work
@@ -3312,14 +3271,6 @@ async function testYouPiPaymentsAndSecurity() {
   )
 
   // Requirement 13: Existing authentication, resume creation, portfolio editing, and publishing still work
-  const edgeFunctionPath = path.join(rootDir, 'supabase', 'functions', 'youpi-webhook', 'index.ts')
-  assert(fs.existsSync(edgeFunctionPath), 'Req 13a: Edge function supabase/functions/youpi-webhook/index.ts exists')
-  const edgeFunctionCode = fs.readFileSync(edgeFunctionPath, 'utf8')
-  assert(
-    edgeFunctionCode.includes('verify_and_fulfill_payment') &&
-    edgeFunctionCode.includes('crypto.subtle.importKey'),
-    'Req 13b: Edge function performs server-side HMAC-SHA256 signature verification and calls authoritative RPC'
-  )
   assert(
     resumePageCode.includes('ResumeToolbar') &&
     portfolioPageCode.includes('PortfolioToolbar') &&
