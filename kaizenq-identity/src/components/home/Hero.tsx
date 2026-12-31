@@ -48,9 +48,9 @@ export const Hero: React.FC = () => {
     target: heroRef,
     offset: ['start start', 'end end'],
   })
-  // Unpinned on small screens, so page scroll itself turns the scene there.
+  // Small screens show the scene first and unpinned, so it makes its full turn before it scrolls away.
   const { scrollY } = useScroll()
-  const mobileProgress = useTransform(scrollY, [0, 600], [0, 1])
+  const mobileProgress = useTransform(scrollY, [0, 350], [0, 1])
   const still = useMotionValue(0)
 
   const show3D = !reduced && sceneState !== 'failed'
@@ -66,7 +66,8 @@ export const Hero: React.FC = () => {
       <div
         className={cn(
           'w-full overflow-hidden flex flex-col justify-center pt-24 pb-10 lg:min-h-screen',
-          'bg-[radial-gradient(70%_90%_at_78%_45%,#A9C8FF_0%,#DCE9FF_48%,#F7F9FC_100%)]',
+          'bg-[radial-gradient(120%_60%_at_50%_24%,#A9C8FF_0%,#DCE9FF_48%,#F7F9FC_100%)]',
+          'lg:bg-[radial-gradient(70%_90%_at_78%_45%,#A9C8FF_0%,#DCE9FF_48%,#F7F9FC_100%)]',
           pinned ? 'sticky top-0 h-screen' : 'relative',
         )}
       >
@@ -133,7 +134,7 @@ export const Hero: React.FC = () => {
             </div>
 
             {/* Still version: shown until the 3D scene is ready, and whenever it cannot run */}
-            <div className="relative h-[340px] sm:h-[440px] lg:h-[520px]">
+            <div className="relative order-first lg:order-none h-[260px] sm:h-[400px] lg:h-[520px]">
               <div
                 className={cn(
                   'absolute inset-0 transition-opacity duration-500',

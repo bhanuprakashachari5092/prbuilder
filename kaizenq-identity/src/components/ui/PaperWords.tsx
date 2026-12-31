@@ -31,6 +31,15 @@ interface Paper {
   spin: number
   flips: number
   front: string
+  /** How far the pointer has pushed this paper from its place, and how fast it is moving. */
+  dx: number
+  dy: number
+  vx: number
+  vy: number
+  /** Turns the push sideways a little, so papers scatter instead of forming a neat ring. */
+  veer: number
+  /** How easily it is blown away. */
+  give: number
 }
 
 /** Paper pieces per letter height: enough to read, few enough to see each piece. */
@@ -42,6 +51,9 @@ const BACK = '#5B8DF7'
 const FLIGHT = 1500
 const STAGGER = 1100
 const HOLD = 3200
+/** Pointer push: a loose spring, so papers bounce a little when they return. */
+const PULL = 130
+const DRAG = 13
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
@@ -102,6 +114,9 @@ export const PaperWords: React.FC<PaperWordsProps> = ({ phrases, narrowPhrases, 
     let visible = false
     let ready = false
     let disposed = false
+    let pointer: { x: number; y: number } | null = null
+    let settled = true
+    let lastDraw = 0
 
     const makePapers = (from: Spot[] | null, to: Spot[]) => {
       const count = Math.max(from?.length ?? 0, to.length)
@@ -121,6 +136,12 @@ export const PaperWords: React.FC<PaperWordsProps> = ({ phrases, narrowPhrases, 
           spin: (Math.random() - 0.5) * Math.PI * 3,
           flips: Math.random() < 0.5 ? 1 : 2,
           front: FRONTS[Math.floor(Math.random() * FRONTS.length)],
+          dx: 0,
+          dy: 0,
+          vx: 0,
+          vy: 0,
+          veer: (Math.random() - 0.5) * 2.4,
+          give: 0.2 + Math.random() * 0.85,
         }
       })
     }
@@ -128,15 +149,47 @@ export const PaperWords: React.FC<PaperWordsProps> = ({ phrases, narrowPhrases, 
     const draw = (elapsed: number) => {
       ctx.setTransform(1, 0, 0, 1, 0, 0)
       ctx.clearRect(0, 0, canvas.width, canvas.height)
+      const now = performance.now()
+      const dt = Math.min(0.033, (now - lastDraw) / 1000)
+      lastDraw = now
+      const reach = Math.min(130, Math.max(56, height * 0.42))
+      const pushing = pointer !== null || !settled
+      settled = true
       for (const p of papers) {
         const t = Math.min(1, Math.max(0, (elapsed - p.delay) / FLIGHT))
         const e = easeInOut(t)
         const arc = Math.sin(Math.PI * e)
-        const x = (p.from.x + (p.to.x - p.from.x) * e + p.swing * arc) * ratio
-        const y = (p.from.y + (p.to.y - p.from.y) * e - p.lift * arc) * ratio
-        const size = (p.from.size + (p.to.size - p.from.size) * e) * (1 + arc * 1.1) * ratio
-        const turn = Math.cos(e * Math.PI * 2 * p.flips)
-        const angle = p.spin * arc
+        const baseX = p.from.x + (p.to.x - p.from.x) * e + p.swing * arc
+        const baseY = p.from.y + (p.to.y - p.from.y) * e - p.lift * arc
+        let push = 0
+        if (pushing) {
+          let goalX = 0
+          let goalY = 0
+          if (pointer) {
+            const awayX = baseX - pointer.x
+            const awayY = baseY - pointer.y
+            const gap = Math.hypot(awayX, awayY)
+            if (gap < reach) {
+              const force = (reach - gap) * p.give
+              const heading = Math.atan2(awayY, awayX) + p.veer
+              goalX = Math.cos(heading) * force
+              goalY = Math.sin(heading) * force
+            }
+          }
+          p.vx += (PULL * (goalX - p.dx) - DRAG * p.vx) * dt
+          p.vy += (PULL * (goalY - p.dy) - DRAG * p.vy) * dt
+          p.dx += p.vx * dt
+          p.dy += p.vy * dt
+          if (Math.abs(p.dx) + Math.abs(p.dy) + (Math.abs(p.vx) + Math.abs(p.vy)) * 0.05 > 0.3) settled = false
+          else if (!pointer) p.dx = p.dy = p.vx = p.vy = 0
+          push = Math.min(1, Math.hypot(p.dx, p.dy) / reach)
+        }
+        const x = (baseX + p.dx) * ratio
+        const y = (baseY + p.dy) * ratio
+        const size = (p.from.size + (p.to.size - p.from.size) * e) * (1 + arc * 1.1 + push * 0.9) * ratio
+        // A pushed paper turns over once and tilts the way it was thrown
+        const turn = Math.cos(e * Math.PI * 2 * p.flips + push * Math.PI * 2.2)
+        const angle = p.spin * arc + push * p.veer * 2.5
         const cos = Math.cos(angle)
         const sin = Math.sin(angle)
         ctx.setTransform(cos, sin, -sin * turn, cos * turn, x, y)
@@ -155,8 +208,18 @@ export const PaperWords: React.FC<PaperWordsProps> = ({ phrases, narrowPhrases, 
     const tick = (now: number) => {
       const elapsed = now - started
       draw(elapsed)
-      if (elapsed < end) frame = requestAnimationFrame(tick)
-      else timer = window.setTimeout(next, HOLD) // nothing is drawn while the words stand still
+      if (elapsed < end || pointer || !settled) {
+        frame = requestAnimationFrame(tick)
+        return
+      }
+      // Nothing is drawn while the words stand still
+      frame = 0
+      timer = window.setTimeout(next, Math.max(600, end + HOLD - elapsed))
+    }
+    const wake = () => {
+      if (frame || !visible) return
+      window.clearTimeout(timer)
+      frame = requestAnimationFrame(tick)
     }
     const begin = () => {
       started = performance.now()
@@ -164,7 +227,17 @@ export const PaperWords: React.FC<PaperWordsProps> = ({ phrases, narrowPhrases, 
     }
     const stop = () => {
       cancelAnimationFrame(frame)
+      frame = 0
       window.clearTimeout(timer)
+    }
+
+    const onPointerMove = (event: PointerEvent) => {
+      if (!ready || reduced) return
+      pointer = { x: event.offsetX, y: event.offsetY }
+      wake()
+    }
+    const onPointerLeave = () => {
+      pointer = null
     }
 
     const measure = () => {
@@ -205,6 +278,10 @@ export const PaperWords: React.FC<PaperWordsProps> = ({ phrases, narrowPhrases, 
       },
       { threshold: 0.35 },
     )
+    canvas.addEventListener('pointerdown', onPointerMove)
+    canvas.addEventListener('pointermove', onPointerMove)
+    canvas.addEventListener('pointerleave', onPointerLeave)
+    canvas.addEventListener('pointercancel', onPointerLeave)
     resize.observe(canvas)
     seen.observe(canvas)
 
@@ -218,6 +295,10 @@ export const PaperWords: React.FC<PaperWordsProps> = ({ phrases, narrowPhrases, 
     return () => {
       disposed = true
       stop()
+      canvas.removeEventListener('pointerdown', onPointerMove)
+      canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('pointerleave', onPointerLeave)
+      canvas.removeEventListener('pointercancel', onPointerLeave)
       resize.disconnect()
       seen.disconnect()
     }
