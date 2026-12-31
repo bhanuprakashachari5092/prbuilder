@@ -119,6 +119,16 @@ test('Security', 'Serverless APIs enforce per-IP rate limiting (429) and input v
   assert(geminiApi.includes('8000'), 'Missing text length cap in gemini.js')
 })
 
+// The API folder that is deployed depends on Vercel's Root Directory setting, so both must match
+test('Security', 'Both API folders hold the same code, request limits included', () => {
+  const read = (dir, file) => fs.readFileSync(path.join(dir, 'api', file), 'utf8').replace(/\r\n/g, '\n')
+  const files = fs.readdirSync(path.join(repoRoot, 'api')).sort()
+  assert.deepEqual(fs.readdirSync(path.join(identityRoot, 'api')).sort(), files)
+  for (const file of files) {
+    assert(read(repoRoot, file) === read(identityRoot, file), `api/${file} and kaizenq-identity/api/${file} differ`)
+  }
+})
+
 test('Security', 'robots.txt blocks private, auth, dashboard, admin, and api paths', () => {
   for (const disallowed of ['/admin', '/api/', '/auth', '/dashboard', '/resume', '/portfolio', '/settings']) {
     assert(robotsTxt.includes(`Disallow: ${disallowed}`), `Missing Disallow: ${disallowed}`)
