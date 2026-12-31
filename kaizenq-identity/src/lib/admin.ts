@@ -1,5 +1,5 @@
 /** The one account that may open the admin console. firestore.rules enforces the same check. */
-export const ADMIN_EMAIL = 'adminpr@gmail.com'
+export const ADMIN_EMAIL = 'shaivikagroups@gmail.com'
 
 /** The address must be confirmed: anyone can sign up with an email they do not own. */
 export function isAdminAccount(user: { email: string | null; emailVerified: boolean } | null | undefined): boolean {
