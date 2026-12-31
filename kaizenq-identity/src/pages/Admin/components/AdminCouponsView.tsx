@@ -3,7 +3,6 @@ import {
   Tag,
   Plus,
   Search,
-  Filter,
   CheckCircle2,
   RefreshCw,
   FileSpreadsheet,
@@ -16,9 +15,9 @@ import {
   Eye,
   X,
   AlertCircle,
-  ShieldCheck,
 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button.tsx'
+import { PageHeader, StatCard } from './AdminUI.tsx'
 import { Badge } from '../../../components/ui/Badge.tsx'
 import {
   couponService,
@@ -256,137 +255,59 @@ export const AdminCouponsView: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#E2E8F0]">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A]">Coupons & Promotions</h1>
-            <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700 text-xs">
-              SaaS Discount Engine
-            </Badge>
-          </div>
-          <p className="text-xs text-[#64748B] mt-1">
-            Authoritative coupon lifecycle, campaign eligibility, limits, and redemption telemetry
-          </p>
-        </div>
+      <PageHeader title="Coupons" subtitle="Discount codes customers can use when they pay.">
+        <Button
+          variant="secondary"
+          onClick={loadCoupons}
+          disabled={loading}
+          leftIcon={<RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />}
+        >
+          Refresh
+        </Button>
+        <Button variant="secondary" onClick={() => handleOpenRedemptionsModal()} leftIcon={<Eye className="size-4" />}>
+          Who used them
+        </Button>
+        <Button onClick={handleOpenCreateModal} leftIcon={<Plus className="size-4" />}>
+          New coupon
+        </Button>
+      </PageHeader>
 
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadCoupons}
-            className="border-[#E2E8F0] text-[#0F172A] hover:bg-[#F8FAFC]"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => handleOpenRedemptionsModal()}
-            className="border-[#E2E8F0] text-[#0F172A] hover:bg-[#F8FAFC]"
-          >
-            <Eye className="w-3.5 h-3.5 mr-1.5 text-blue-600" />
-            Audit Redemptions
-          </Button>
-
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={handleOpenCreateModal}
-            className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white"
-          >
-            <Plus className="w-3.5 h-3.5 mr-1.5" />
-            Create Coupon
-          </Button>
-        </div>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-xs">
-          <div className="flex items-center justify-between text-[#64748B] text-xs font-semibold">
-            <span>Total Coupons</span>
-            <Tag className="w-4 h-4 text-blue-600" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-[#0F172A]">{totalCoupons}</span>
-            <span className="text-xs text-[#64748B]">campaigns</span>
-          </div>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-xs">
-          <div className="flex items-center justify-between text-[#64748B] text-xs font-semibold">
-            <span>Active Coupons</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-emerald-700">{activeCoupons}</span>
-            <span className="text-xs text-[#64748B]">enabled</span>
-          </div>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-xs">
-          <div className="flex items-center justify-between text-[#64748B] text-xs font-semibold">
-            <span>Total Redemptions</span>
-            <Users className="w-4 h-4 text-purple-600" />
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <span className="text-2xl font-bold text-purple-900">{totalRedemptions}</span>
-            <span className="text-xs text-[#64748B]">orders</span>
-          </div>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-white border border-[#E2E8F0] shadow-xs">
-          <div className="flex items-center justify-between text-[#64748B] text-xs font-semibold">
-            <span>Security Model</span>
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-          </div>
-          <div className="mt-2">
-            <span className="text-xs font-bold text-emerald-700 block">Server-Verified RLS</span>
-            <span className="text-[11px] text-[#64748B]">Anti-tamper & rate limited</span>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-1">
+        <StatCard label="All coupons" value={totalCoupons} icon={Tag} tint="blue" />
+        <StatCard label="Active" value={activeCoupons} note="Customers can use these now" icon={CheckCircle2} tint="teal" />
+        <StatCard label="Times used" value={totalRedemptions} icon={Users} tint="violet" />
       </div>
 
       {/* Filters & Search */}
-      <div className="flex flex-col sm:flex-row gap-3 items-center justify-between bg-white p-4 rounded-2xl border border-[#E2E8F0] shadow-xs">
+      <div className="flex flex-col sm:flex-row gap-3 items-center justify-between bg-white p-4 rounded-2xl border border-[#E2E8F0]">
         <div className="relative w-full sm:w-72">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-[#94A3B8]" />
           <input
             type="text"
-            placeholder="Search coupon code or note..."
+            placeholder="Search by code or note"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
+            className="w-full pl-9 pr-3 py-2 text-sm rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20 focus:border-[#2563EB]"
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <div className="flex items-center gap-1.5 text-xs text-[#64748B]">
-            <Filter className="w-3.5 h-3.5" />
-            <span>Status:</span>
-          </div>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="text-xs px-2.5 py-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] focus:outline-none"
+            className="text-sm px-2.5 py-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] focus:outline-none"
           >
-            <option value="all">All Status</option>
+            <option value="all">All coupons</option>
             <option value="active">Active</option>
             <option value="inactive">Inactive</option>
           </select>
 
-          <div className="flex items-center gap-1.5 text-xs text-[#64748B] ml-2">
-            <span>Type:</span>
-          </div>
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="text-xs px-2.5 py-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] focus:outline-none"
+            className="text-sm px-2.5 py-1.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] focus:outline-none"
           >
-            <option value="all">All Types</option>
+            <option value="all">All types</option>
             <option value="percentage">Percentage (%)</option>
             <option value="fixed">Fixed (₹)</option>
           </select>
@@ -394,18 +315,18 @@ export const AdminCouponsView: React.FC = () => {
       </div>
 
       {/* Coupons Table */}
-      <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full min-w-[820px] text-left border-collapse text-sm">
             <thead>
               <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] font-semibold">
-                <th className="py-3 px-4">Coupon Code</th>
-                <th className="py-3 px-4">Discount</th>
-                <th className="py-3 px-4">Redemptions / Cap</th>
-                <th className="py-3 px-4">Eligibility / Min Spend</th>
-                <th className="py-3 px-4">Expiry Date</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="whitespace-nowrap py-3 px-4">Coupon Code</th>
+                <th className="whitespace-nowrap py-3 px-4">Discount</th>
+                <th className="whitespace-nowrap py-3 px-4">Used / limit</th>
+                <th className="whitespace-nowrap py-3 px-4">Works on</th>
+                <th className="whitespace-nowrap py-3 px-4">Ends</th>
+                <th className="whitespace-nowrap py-3 px-4">Status</th>
+                <th className="whitespace-nowrap py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0]">
@@ -419,7 +340,7 @@ export const AdminCouponsView: React.FC = () => {
               ) : filteredCoupons.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-[#64748B]">
-                    No coupons match your search criteria.
+                    No coupons found.
                   </td>
                 </tr>
               ) : (
@@ -448,7 +369,7 @@ export const AdminCouponsView: React.FC = () => {
                           </button>
                         </div>
                         {coupon.description && (
-                          <p className="text-[11px] text-[#64748B] mt-0.5 max-w-xs truncate">
+                          <p className="text-xs text-[#64748B] mt-0.5 max-w-xs truncate">
                             {coupon.description}
                           </p>
                         )}
@@ -466,19 +387,19 @@ export const AdminCouponsView: React.FC = () => {
                         ) : (
                           <Badge
                             variant="outline"
-                            className="border-indigo-200 bg-indigo-50 text-indigo-700 font-bold"
+                            className="border-blue-200 bg-blue-50 text-blue-700 font-bold"
                           >
                             ₹{(coupon.discount_value / 100).toFixed(2)} OFF
                           </Badge>
                         )}
                         {coupon.first_purchase_only && (
-                          <span className="block text-[10px] text-amber-700 font-medium mt-1">
-                            1st Purchase Only
+                          <span className="block text-xs text-amber-700 font-medium mt-1">
+                            First order only
                           </span>
                         )}
                       </td>
 
-                      {/* Redemptions / Cap */}
+                      {/* Used / limit */}
                       <td className="py-3 px-4">
                         <div className="font-semibold text-[#0F172A]">
                           {coupon.redemptions_count || 0}
@@ -487,24 +408,24 @@ export const AdminCouponsView: React.FC = () => {
                             / {coupon.max_redemptions_total ? coupon.max_redemptions_total : '∞'}
                           </span>
                         </div>
-                        <span className="text-[10px] text-[#64748B]">
+                        <span className="text-xs text-[#64748B]">
                           Max {coupon.max_redemptions_per_user || 1}/user
                         </span>
                       </td>
 
                       {/* Eligibility & Min Spend */}
                       <td className="py-3 px-4">
-                        <div className="text-[11px] text-[#0F172A] font-medium">
+                        <div className="text-xs text-[#0F172A] font-medium">
                           {coupon.eligible_product_ids && coupon.eligible_product_ids.length > 0
                             ? `${coupon.eligible_product_ids.length} specific product(s)`
-                            : 'All Store Products'}
+                            : 'All products'}
                         </div>
                         {coupon.min_order_amount_paise > 0 ? (
-                          <span className="text-[10px] text-[#64748B]">
+                          <span className="text-xs text-[#64748B]">
                             Min spend: ₹{(coupon.min_order_amount_paise / 100).toFixed(0)}
                           </span>
                         ) : (
-                          <span className="text-[10px] text-[#64748B]">No minimum</span>
+                          <span className="text-xs text-[#64748B]">No minimum</span>
                         )}
                       </td>
 
@@ -513,20 +434,20 @@ export const AdminCouponsView: React.FC = () => {
                         {coupon.expiry_date ? (
                           <div>
                             <span
-                              className={`text-[11px] font-medium ${
+                              className={`text-xs font-medium ${
                                 isExpired ? 'text-rose-600 line-through' : 'text-[#0F172A]'
                               }`}
                             >
-                              {new Date(coupon.expiry_date).toLocaleDateString()}
+                              {new Date(coupon.expiry_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
                             </span>
                             {isExpired && (
-                              <span className="block text-[10px] text-rose-600 font-bold">
+                              <span className="block text-xs text-rose-600 font-bold">
                                 Expired
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="text-[11px] text-[#64748B]">Never expires</span>
+                          <span className="text-xs text-[#64748B]">Never expires</span>
                         )}
                       </td>
 
@@ -534,7 +455,7 @@ export const AdminCouponsView: React.FC = () => {
                       <td className="py-3 px-4">
                         <button
                           onClick={() => handleToggleActive(coupon)}
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-colors cursor-pointer ${
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
                             coupon.is_active
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
                               : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
@@ -577,26 +498,27 @@ export const AdminCouponsView: React.FC = () => {
 
       {/* Create / Edit Coupon Modal */}
       {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B1433]/50 animate-fade-in">
           <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
               <div className="flex items-center gap-2">
                 <Tag className="w-5 h-5 text-blue-600" />
                 <h3 className="font-bold text-[#0F172A] text-base">
-                  {formData.id ? 'Edit Coupon' : 'Create New Coupon'}
+                  {formData.id ? 'Edit coupon' : 'New coupon'}
                 </h3>
               </div>
               <button
                 onClick={() => setIsEditModalOpen(false)}
                 className="p-1.5 text-[#64748B] hover:text-[#0F172A] rounded-lg cursor-pointer"
+                aria-label="Close"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSubmitForm} className="p-6 overflow-y-auto space-y-4 text-xs">
+            <form onSubmit={handleSubmitForm} className="p-6 overflow-y-auto space-y-4 text-sm">
               {formError && (
                 <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -607,7 +529,7 @@ export const AdminCouponsView: React.FC = () => {
               {/* Code & Description */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-[#0F172A] mb-1">Coupon Code *</label>
+                  <label className="block font-semibold text-[#0F172A] mb-1">Coupon code *</label>
                   <input
                     type="text"
                     required
@@ -621,7 +543,7 @@ export const AdminCouponsView: React.FC = () => {
                 </div>
                 <div>
                   <label className="block font-semibold text-[#0F172A] mb-1">
-                    Campaign Note / Purpose
+                    Note
                   </label>
                   <input
                     type="text"
@@ -636,7 +558,7 @@ export const AdminCouponsView: React.FC = () => {
               {/* Discount Type and Value */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
                 <div>
-                  <label className="block font-semibold text-[#0F172A] mb-1">Discount Type</label>
+                  <label className="block font-semibold text-[#0F172A] mb-1">Discount type</label>
                   <div className="flex gap-2">
                     <button
                       type="button"
@@ -684,8 +606,8 @@ export const AdminCouponsView: React.FC = () => {
                     className="w-full px-3 py-2 bg-white border border-[#CBD5E1] rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20"
                   />
                   {formData.discountType === 'percentage' && formData.discountValue === 100 && (
-                    <span className="block text-[11px] text-emerald-700 font-semibold mt-1">
-                      ★ 100% discount enables atomic free-order claim (zero UPI friction)
+                    <span className="block text-xs text-emerald-700 font-semibold mt-1">
+                      The customer pays nothing with this coupon.
                     </span>
                   )}
                 </div>
@@ -695,7 +617,7 @@ export const AdminCouponsView: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-semibold text-[#0F172A] mb-1">
-                    Max Total Redemptions
+                    Total uses allowed
                   </label>
                   <input
                     type="number"
@@ -713,7 +635,7 @@ export const AdminCouponsView: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-[#0F172A] mb-1">Max Per User</label>
+                  <label className="block font-semibold text-[#0F172A] mb-1">Uses per person</label>
                   <input
                     type="number"
                     min={1}
@@ -730,7 +652,7 @@ export const AdminCouponsView: React.FC = () => {
 
                 <div>
                   <label className="block font-semibold text-[#0F172A] mb-1">
-                    Min Spend in ₹ (Paise)
+                    Smallest order (₹)
                   </label>
                   <input
                     type="number"
@@ -751,7 +673,7 @@ export const AdminCouponsView: React.FC = () => {
               {/* Eligible Products */}
               <div>
                 <label className="block font-semibold text-[#0F172A] mb-1">
-                  Product Restrictions
+                  Works on
                 </label>
                 <div className="p-3 bg-[#F8FAFC] border border-[#CBD5E1] rounded-2xl space-y-2 max-h-36 overflow-y-auto">
                   <div className="flex items-center gap-2 pb-1 border-b border-slate-200">
@@ -767,7 +689,7 @@ export const AdminCouponsView: React.FC = () => {
                       className="rounded text-blue-600"
                     />
                     <label htmlFor="all_products" className="font-semibold text-slate-800">
-                      All Store Products (Universal)
+                      All products (Universal)
                     </label>
                   </div>
                   {products.map((p) => {
@@ -890,7 +812,7 @@ export const AdminCouponsView: React.FC = () => {
 
       {/* Redemptions Audit Modal */}
       {isRedemptionsModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0B1433]/50 animate-fade-in">
           <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-2xl w-full max-w-4xl max-h-[85vh] flex flex-col overflow-hidden">
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
@@ -898,12 +820,12 @@ export const AdminCouponsView: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <Eye className="w-5 h-5 text-blue-600" />
                   <h3 className="font-bold text-[#0F172A] text-base">
-                    Redemption Audit Ledger{' '}
+                    Coupon use{' '}
                     {selectedCouponForRedemptions ? `(${selectedCouponForRedemptions.code})` : ''}
                   </h3>
                 </div>
-                <p className="text-xs text-[#64748B] mt-0.5">
-                  Immutable transactional record of every reservation and fulfillment
+                <p className="text-sm text-[#64748B] mt-0.5">
+                  Every order where a coupon was used
                 </p>
               </div>
 
@@ -913,14 +835,15 @@ export const AdminCouponsView: React.FC = () => {
                   size="sm"
                   onClick={handleExportCsv}
                   disabled={isExporting || redemptionsList.length === 0}
-                  className="border-[#CBD5E1] text-xs font-semibold"
+                  className="border-[#CBD5E1] text-sm font-semibold"
                 >
                   <FileSpreadsheet className="w-3.5 h-3.5 mr-1.5" />
-                  {isExporting ? 'Exporting...' : 'Export CSV'}
+                  {isExporting ? 'Exporting...' : 'Download CSV'}
                 </Button>
                 <button
                   onClick={() => setIsRedemptionsModalOpen(false)}
                   className="p-1.5 text-[#64748B] hover:text-[#0F172A] rounded-lg cursor-pointer"
+                  aria-label="Close"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -930,17 +853,17 @@ export const AdminCouponsView: React.FC = () => {
             {/* Modal Content */}
             <div className="p-6 overflow-y-auto">
               <div className="rounded-2xl border border-[#E2E8F0] overflow-hidden">
-                <table className="w-full text-left border-collapse text-xs">
+                <table className="w-full min-w-[820px] text-left border-collapse text-sm">
                   <thead>
                     <tr className="border-b border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B] font-semibold">
-                      <th className="py-2.5 px-3">Order Ref</th>
-                      <th className="py-2.5 px-3">Coupon</th>
-                      <th className="py-2.5 px-3">User</th>
-                      <th className="py-2.5 px-3">Original</th>
-                      <th className="py-2.5 px-3">Discount</th>
-                      <th className="py-2.5 px-3">Final Settled</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3">Date</th>
+                      <th className="whitespace-nowrap py-2.5 px-3">Order</th>
+                      <th className="whitespace-nowrap py-2.5 px-3">Coupon</th>
+                      <th className="whitespace-nowrap py-2.5 px-3">User</th>
+                      <th className="whitespace-nowrap py-2.5 px-3">Original</th>
+                      <th className="whitespace-nowrap py-2.5 px-3">Discount</th>
+                      <th className="whitespace-nowrap py-2.5 px-3">Paid</th>
+                      <th className="whitespace-nowrap py-2.5 px-3">Status</th>
+                      <th className="whitespace-nowrap py-2.5 px-3">Date</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0]">
@@ -948,13 +871,13 @@ export const AdminCouponsView: React.FC = () => {
                       <tr>
                         <td colSpan={8} className="py-10 text-center text-[#64748B]">
                           <RefreshCw className="w-5 h-5 animate-spin mx-auto text-blue-600 mb-2" />
-                          Loading redemption ledger...
+                          Loading…
                         </td>
                       </tr>
                     ) : redemptionsList.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="py-10 text-center text-[#64748B]">
-                          No redemptions recorded for this selection yet.
+                          Nobody has used it yet.
                         </td>
                       </tr>
                     ) : (
@@ -968,7 +891,7 @@ export const AdminCouponsView: React.FC = () => {
                           </td>
                           <td className="py-2.5 px-3 text-slate-700">
                             <div>{r.userName}</div>
-                            <span className="text-[10px] text-slate-400">{r.userEmail}</span>
+                            <span className="text-xs text-slate-500">{r.userEmail}</span>
                           </td>
                           <td className="py-2.5 px-3 text-slate-600">
                             ₹{(r.originalAmountPaise / 100).toFixed(2)}
@@ -981,7 +904,7 @@ export const AdminCouponsView: React.FC = () => {
                           </td>
                           <td className="py-2.5 px-3">
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                              className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                                 r.status === 'fulfilled'
                                   ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                                   : r.status === 'reserved'
@@ -992,8 +915,8 @@ export const AdminCouponsView: React.FC = () => {
                               {r.status}
                             </span>
                           </td>
-                          <td className="py-2.5 px-3 text-slate-500 text-[11px]">
-                            {new Date(r.createdAt).toLocaleString()}
+                          <td className="py-2.5 px-3 text-slate-500 text-xs">
+                            {new Date(r.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
                           </td>
                         </tr>
                       ))

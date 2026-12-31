@@ -15,8 +15,6 @@ import {
   X,
   CheckCircle2,
   FolderGit2,
-  LayoutGrid,
-  List,
   Smartphone,
   Tablet,
   Monitor,
@@ -25,13 +23,16 @@ import {
   Palette,
   ArrowUpRight,
 } from 'lucide-react'
-import { adminService, type AdminPortfolioItem, type PaginatedResult } from '../../../services/adminService.ts'
+import { adminService, type AdminOverviewStats, type AdminPortfolioItem, type PaginatedResult } from '../../../services/adminService.ts'
 import { buildSubdomainUrl } from '../../../lib/domainUtils.ts'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { db, isFirebaseConfigured, getBaseAppUrl } from '../../../lib/firebase.ts'
 import type { AdminConfirmationModalState } from '../types.ts'
+import { Button } from '../../../components/ui/Button.tsx'
+import { PageHeader, Segmented, StatCard } from './AdminUI.tsx'
 
 interface AdminPortfoliosViewProps {
+  stats: AdminOverviewStats | null
   onOpenConfirmation: (state: AdminConfirmationModalState) => void
   onNavigateToUser?: (userId: string) => void
   globalSearch?: string
@@ -125,6 +126,7 @@ const THEME_CONFIGS: Record<string, ThemeConfig> = {
 }
 
 export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
+  stats,
   onOpenConfirmation,
   onNavigateToUser,
   globalSearch,
@@ -233,9 +235,9 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
   const handleUnpublish = (portfolio: AdminPortfolioItem) => {
     onOpenConfirmation({
       isOpen: true,
-      title: 'Unpublish Portfolio?',
-      message: `Are you sure you want to unpublish "${portfolio.title || 'Untitled'}" (slug: ${portfolio.slug})? The portfolio will immediately be converted to a private draft and revoked from public access. The student's projects and content will NOT be deleted.`,
-      confirmLabel: 'Unpublish Portfolio',
+      title: 'Take this portfolio offline?',
+      message: `"${portfolio.title || 'Untitled'}" will become a draft and its link will stop working. Nothing in it is deleted, and the owner can publish it again.`,
+      confirmLabel: 'Take offline',
       confirmVariant: 'warning',
       onConfirm: async () => {
         const res = await adminService.unpublishPortfolio(
@@ -254,13 +256,13 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
     })
   }
 
-  // Handle Delete Portfolio
+  // Handle Delete portfolio
   const handleDeletePortfolio = (portfolio: AdminPortfolioItem) => {
     onOpenConfirmation({
       isOpen: true,
-      title: 'Permanently Delete Portfolio?',
-      message: `Are you sure you want to permanently delete "${portfolio.title || 'Untitled'}" belonging to ${portfolio.ownerName}? All associated cloud portfolio data and project associations will be completely removed. This cannot be undone.`,
-      confirmLabel: 'Delete Portfolio',
+      title: 'Delete this portfolio?',
+      message: `"${portfolio.title || 'Untitled'}" by ${portfolio.ownerName} and everything in it will be removed. You cannot undo this.`,
+      confirmLabel: 'Delete portfolio',
       confirmVariant: 'danger',
       onConfirm: async () => {
         const res = await adminService.deletePortfolio(
@@ -310,189 +312,50 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
     return data.items
   }, [data?.items, domainFilter])
 
-  // Summary Metrics derived from loaded authentic data
-  const metrics = useMemo(() => {
-    const total = data?.total || 0
-    const items = data?.items || []
-    const published = items.filter((p) => p.publicationStatus === 'published').length
-    const drafts = items.filter((p) => p.publicationStatus === 'draft').length
-    const customDomains = items.filter((p) => Boolean(p.customHostname)).length
-
-    // Theme frequency
-    const themeCounts: Record<string, number> = {}
-    items.forEach((p) => {
-      const t = p.theme || 'midnight'
-      themeCounts[t] = (themeCounts[t] || 0) + 1
-    })
-    let topTheme = 'midnight'
-    let maxThemeCount = 0
-    Object.entries(themeCounts).forEach(([t, count]) => {
-      if (count > maxThemeCount) {
-        maxThemeCount = count
-        topTheme = t
-      }
-    })
-
-    return {
-      total,
-      published,
-      drafts,
-      customDomains,
-      topTheme,
-    }
-  }, [data])
-
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Top Header & Dynamic Telemetry Ribbon */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-              Portfolio Studio &amp; Domain Management
-            </h2>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Real-Time Dynamic Data
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Real database portfolios, verified public links, custom domain claims, and interactive device appearance inspector.
-          </p>
-        </div>
+      <PageHeader title="Portfolios" subtitle="Every portfolio on the site, live or draft. Select one to preview it.">
+        <Segmented
+          label="Show as"
+          value={viewMode}
+          onChange={setViewMode}
+          options={[['grid', 'Cards'], ['table', 'List']]}
+        />
+        <Button
+          variant="secondary"
+          onClick={fetchPortfolios}
+          disabled={isLoading}
+          title={`Last loaded at ${lastRefreshed.toLocaleTimeString()}`}
+          leftIcon={<RefreshCw className={`size-4 ${isLoading ? 'animate-spin' : ''}`} />}
+        >
+          Refresh
+        </Button>
+        <Button onClick={handleExportCsv} disabled={!data?.items.length} leftIcon={<Download className="size-4" />}>
+          Download CSV
+        </Button>
+      </PageHeader>
 
-        <div className="flex items-center gap-2">
-          {/* View Mode Toggle: Grid Cards vs Data Table */}
-          <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200/80">
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'grid'
-                  ? 'bg-white text-blue-600 shadow-xs font-semibold'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-              title="Visual Cards Appearance"
-            >
-              <LayoutGrid className="w-4 h-4" />
-              <span className="hidden md:inline">Cards</span>
-            </button>
-            <button
-              onClick={() => setViewMode('table')}
-              className={`p-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
-                viewMode === 'table'
-                  ? 'bg-white text-blue-600 shadow-xs font-semibold'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-              title="Compact Table Mode"
-            >
-              <List className="w-4 h-4" />
-              <span className="hidden md:inline">Table</span>
-            </button>
-          </div>
-
-          <button
-            onClick={handleExportCsv}
-            disabled={!data?.items.length}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs flex items-center gap-1.5 shadow-xs transition-all disabled:opacity-50 cursor-pointer"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            <span className="hidden sm:inline">Export CSV</span>
-          </button>
-
-          <button
-            onClick={fetchPortfolios}
-            disabled={isLoading}
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-all shadow-xs cursor-pointer"
-            title={`Last refreshed at ${lastRefreshed.toLocaleTimeString()}`}
-          >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin text-blue-600' : ''}`} />
-          </button>
-        </div>
-      </div>
-
-      {/* Dynamic Platform Statistics Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Total Portfolios</span>
-            <div className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-              <Globe className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-slate-900 mt-2">
-            {metrics.total.toLocaleString()}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">All student portfolios created</p>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Published Live</span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2 mt-2">
-            <span className="text-2xl font-bold text-emerald-700">
-              {metrics.published.toLocaleString()}
-            </span>
-            {metrics.total > 0 && (
-              <span className="text-xs font-medium text-emerald-600">
-                ({Math.round((metrics.published / Math.max(1, metrics.total)) * 100)}%)
-              </span>
-            )}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">Active sites publicly accessible</p>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Private Drafts</span>
-            <div className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-              <EyeOff className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-bold text-amber-700 mt-2">
-            {metrics.drafts.toLocaleString()}
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">Unpublished student work-in-progress</p>
-        </div>
-
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">Leading Appearance</span>
-            <div className="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center">
-              <Palette className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="flex items-center gap-2 mt-2">
-            <span
-              className="w-3 h-3 rounded-full shrink-0"
-              style={{ backgroundColor: THEME_CONFIGS[metrics.topTheme]?.dotColor || '#2563EB' }}
-            />
-            <span className="text-base font-bold text-slate-900 capitalize">
-              {THEME_CONFIGS[metrics.topTheme]?.label || 'Midnight'}
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-0.5">Most selected student theme</p>
-        </div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-1">
+        <StatCard label="All portfolios" value={stats?.portfolios.total ?? '–'} icon={Globe} tint="teal" />
+        <StatCard label="Live" value={stats?.portfolios.published ?? '–'} note="Anyone can open these" icon={CheckCircle2} tint="blue" />
+        <StatCard label="Drafts" value={stats?.portfolios.draft ?? '–'} note="Only the owner can see these" icon={EyeOff} tint="amber" />
       </div>
 
       {/* Interactive Filters & Appearance Toolbar */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs space-y-3">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-3">
         <div className="flex flex-col md:flex-row items-center gap-3">
           <form onSubmit={handleSearchSubmit} className="relative flex-1 w-full">
-            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search by title, public slug, student name, or email..."
-              className="w-full pl-10 pr-4 py-2 text-xs md:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-900 placeholder:text-slate-400"
+              placeholder="Search by title, link, name or email"
+              className="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-900 placeholder:text-slate-500"
             />
           </form>
 
-          <div className="flex items-center gap-2 w-full md:w-auto">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             {/* Status Dropdown */}
             <select
               value={statusFilter}
@@ -500,11 +363,11 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                 setStatusFilter(e.target.value)
                 setCurrentPage(1)
               }}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
             >
-              <option value="all">All Statuses</option>
-              <option value="published">Published Live</option>
-              <option value="draft">Private Drafts</option>
+              <option value="all">Live and draft</option>
+              <option value="published">Live only</option>
+              <option value="draft">Drafts only</option>
             </select>
 
             {/* Domain Dropdown */}
@@ -514,11 +377,11 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                 setDomainFilter(e.target.value)
                 setCurrentPage(1)
               }}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
             >
-              <option value="all">All Domains</option>
-              <option value="custom">Custom Hostnames</option>
-              <option value="subdomain">Standard Subdomains</option>
+              <option value="all">All links</option>
+              <option value="custom">Own domain</option>
+              <option value="subdomain">Site link</option>
             </select>
 
             {/* Sorting Dropdown */}
@@ -530,34 +393,34 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                 setSortDir(sd as 'asc' | 'desc')
                 setCurrentPage(1)
               }}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
             >
-              <option value="created_at:desc">Newest First</option>
-              <option value="created_at:asc">Oldest First</option>
+              <option value="created_at:desc">Newest first</option>
+              <option value="created_at:asc">Oldest first</option>
               <option value="title:asc">Title (A-Z)</option>
               <option value="owner:asc">Owner (A-Z)</option>
-              <option value="published_at:desc">Recently Published</option>
+              <option value="published_at:desc">Recently published</option>
             </select>
           </div>
         </div>
 
         {/* Visual Theme Pills Selector */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs pt-1 border-t border-slate-100">
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mr-1">
-            Themes:
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-sm pt-1 border-t border-slate-100">
+          <span className="text-xs font-semibold text-slate-500 mr-1">
+            Theme
           </span>
           <button
             onClick={() => {
               setThemeFilter('all')
               setCurrentPage(1)
             }}
-            className={`px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
+            className={`px-3 py-1 rounded-full text-sm font-medium transition-all cursor-pointer ${
               themeFilter === 'all'
-                ? 'bg-blue-600 text-white shadow-xs font-semibold'
+                ? 'bg-blue-600 text-white font-semibold'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80'
             }`}
           >
-            All Themes
+            All
           </button>
           {Object.entries(THEME_CONFIGS).map(([key, cfg]) => {
             const isSelected = themeFilter === key
@@ -568,10 +431,10 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                   setThemeFilter(key)
                   setCurrentPage(1)
                 }}
-                className={`px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-sm font-medium flex items-center gap-1.5 transition-all cursor-pointer ${
                   isSelected
-                    ? 'bg-slate-900 text-white shadow-xs font-semibold'
-                    : 'bg-slate-50 text-slate-700 border border-slate-200/80 hover:bg-slate-100'
+                    ? 'bg-slate-900 text-white font-semibold'
+                    : 'bg-slate-50 text-slate-700 border border-[#E2E8F0] hover:bg-slate-100'
                 }`}
               >
                 <span
@@ -587,14 +450,14 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
 
       {/* Error Banner */}
       {error && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-3">
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center gap-3">
           <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
           <div className="flex-1">
             <span className="font-semibold">Unable to query portfolios:</span> {error}
           </div>
           <button
             onClick={fetchPortfolios}
-            className="px-3 py-1 bg-white border border-rose-300 rounded-lg text-rose-700 font-medium text-xs hover:bg-rose-100/50 cursor-pointer"
+            className="px-3 py-1 bg-white border border-rose-300 rounded-lg text-rose-700 font-medium text-sm hover:bg-rose-100/50 cursor-pointer"
           >
             Retry
           </button>
@@ -616,13 +479,13 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
           ))}
         </div>
       ) : displayItems.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500 shadow-xs">
+        <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-slate-500">
           <Globe className="w-12 h-12 mx-auto text-slate-300 mb-3" />
-          <h3 className="text-base font-bold text-slate-800">No Portfolios Found</h3>
-          <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+          <h3 className="text-base font-bold text-slate-800">No portfolios found</h3>
+          <p className="text-sm text-slate-500 mt-1 max-w-sm mx-auto">
             {searchTerm || statusFilter !== 'all' || themeFilter !== 'all'
-              ? 'No student portfolios matched your active filter or search criteria.'
-              : 'No portfolio records currently exist in the database. New creations will appear here in real-time.'}
+              ? 'Try another search, or change the filters.'
+              : 'New portfolios will show here.'}
           </p>
         </div>
       ) : viewMode === 'grid' ? (
@@ -639,28 +502,28 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
               <div
                 key={portfolio.id}
                 onClick={() => setSelectedPortfolio(portfolio)}
-                className="group bg-white rounded-2xl border border-slate-200/90 shadow-xs hover:shadow-md hover:border-blue-400/80 transition-all overflow-hidden flex flex-col cursor-pointer"
+                className="group bg-white rounded-2xl border border-[#E2E8F0] hover:shadow-md hover:border-blue-400/80 transition-all overflow-hidden flex flex-col cursor-pointer"
               >
                 {/* Theme Header Banner with Appearance Gradient */}
-                <div className={`p-4 bg-gradient-to-r ${themeCfg.bannerGradient} relative text-white flex items-center justify-between`}>
+                <div className={`p-4 bg-gradient-to-r ${themeCfg.bannerGradient} relative ${portfolio.theme === 'minimal' ? 'text-slate-800' : 'text-white'} flex items-center justify-between`}>
                   <div className="flex items-center gap-2">
                     <span
                       className="w-2.5 h-2.5 rounded-full ring-2 ring-white/30"
                       style={{ backgroundColor: themeCfg.dotColor }}
                     />
-                    <span className="text-xs font-semibold tracking-wide capitalize">
+                    <span className="text-sm font-semibold tracking-wide capitalize">
                       {themeCfg.label}
                     </span>
                   </div>
 
                   {isPublished ? (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/90 text-white backdrop-blur-xs">
-                      <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                      Live Web Site
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-700 text-white">
+                      <span className="w-1.5 h-1.5 rounded-full bg-white" />
+                      Live
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800/80 text-slate-300">
-                      Private Draft
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-slate-800/80 text-white">
+                      Draft
                     </span>
                   )}
                 </div>
@@ -674,19 +537,19 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
 
                     {/* Owner & Student ID */}
                     <div className="flex items-center gap-2 mt-2">
-                      <div className="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10px] font-bold flex items-center justify-center shrink-0">
+                      <div className="w-6 h-6 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">
                         {portfolio.ownerName.charAt(0).toUpperCase()}
                       </div>
                       <div className="overflow-hidden flex-1">
-                        <p className="text-xs font-medium text-slate-800 truncate">{portfolio.ownerName}</p>
-                        <p className="text-[10px] text-slate-400 font-mono truncate">{portfolio.ownerEmail}</p>
+                        <p className="text-sm font-medium text-slate-800 truncate">{portfolio.ownerName}</p>
+                        <p className="text-xs text-slate-500 truncate">{portfolio.ownerEmail}</p>
                       </div>
                     </div>
 
                     {/* Public Slug & Domain Address */}
-                    <div className="mt-3 p-2 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-1.5 overflow-hidden flex-1 mr-2 font-mono text-[11px] text-slate-600">
-                        <Globe className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <div className="mt-3 p-2 rounded-xl bg-slate-50 border border-[#E2E8F0] flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-1.5 overflow-hidden flex-1 mr-2 text-xs text-slate-600">
+                        <Globe className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                         <span className="truncate">{portfolio.customHostname || (portfolio.slug ? `/${portfolio.slug}` : `ID: ${portfolio.id.slice(0, 8)}`)}</span>
                       </div>
                       <button
@@ -694,7 +557,7 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                           e.stopPropagation()
                           handleCopyLink(publicUrl, portfolio.id)
                         }}
-                        className="p-1 rounded-md text-slate-400 hover:text-blue-600 hover:bg-white transition-all shrink-0 cursor-pointer"
+                        className="p-1 rounded-md text-slate-500 hover:text-blue-600 hover:bg-white transition-all shrink-0 cursor-pointer"
                         title="Copy Public Link"
                       >
                         {copiedId === portfolio.id ? (
@@ -706,9 +569,9 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                     </div>
 
                     {/* Showcased Projects & Tech Stack Chips */}
-                    <div className="mt-3 flex items-center gap-2 text-[11px] text-slate-500">
-                      <FolderGit2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                      <span>{portfolio.projectCount || projects.length} Showcase Projects</span>
+                    <div className="mt-3 flex items-center gap-2 text-xs text-slate-500">
+                      <FolderGit2 className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                      <span>{portfolio.projectCount || projects.length} {(portfolio.projectCount || projects.length) === 1 ? 'project' : 'projects'}</span>
                     </div>
                   </div>
 
@@ -720,10 +583,10 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                         setSelectedPortfolio(portfolio)
                         setModalTab('preview')
                       }}
-                      className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-sm flex items-center gap-1.5 transition-all cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5 text-blue-600" />
-                      Inspect &amp; Preview
+                      Preview
                     </button>
 
                     <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
@@ -732,7 +595,7 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                           href={publicUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="p-1.5 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"
+                          className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"
                           title="Open Live Site in New Window"
                         >
                           <ExternalLink className="w-4 h-4" />
@@ -741,7 +604,7 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                       {isPublished && (
                         <button
                           onClick={() => handleUnpublish(portfolio)}
-                          className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all cursor-pointer"
+                          className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all cursor-pointer"
                           title="Unpublish to Draft"
                         >
                           <EyeOff className="w-4 h-4" />
@@ -749,7 +612,7 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                       )}
                       <button
                         onClick={() => handleDeletePortfolio(portfolio)}
-                        className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
+                        className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
                         title="Delete Portfolio"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -763,18 +626,18 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
         </div>
       ) : (
         /* High-Density Table Mode */
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
+            <table className="w-full min-w-[820px] text-left border-collapse text-sm">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/75 text-slate-500 font-semibold uppercase tracking-wider">
-                  <th className="py-3 px-4">Portfolio Title</th>
-                  <th className="py-3 px-4">Owner / Student</th>
-                  <th className="py-3 px-4">Status &amp; Slug</th>
-                  <th className="py-3 px-4">Theme &amp; Appearance</th>
-                  <th className="py-3 px-4">Projects</th>
-                  <th className="py-3 px-4">Created Date</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
+                <tr className="border-b border-slate-200 bg-slate-50/75 text-slate-500 font-semibold">
+                  <th className="whitespace-nowrap py-3 px-4">Portfolio</th>
+                  <th className="whitespace-nowrap py-3 px-4">Owner</th>
+                  <th className="whitespace-nowrap py-3 px-4">Status</th>
+                  <th className="whitespace-nowrap py-3 px-4">Theme</th>
+                  <th className="whitespace-nowrap py-3 px-4">Projects</th>
+                  <th className="whitespace-nowrap py-3 px-4">Created</th>
+                  <th className="whitespace-nowrap py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -791,30 +654,30 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                     >
                       <td className="py-3.5 px-4">
                         <div className="font-semibold text-slate-900 group-hover:text-blue-600 transition-colors flex items-center gap-2">
-                          <Globe className={`w-4 h-4 shrink-0 ${isPublished ? 'text-emerald-600' : 'text-slate-400'}`} />
+                          <Globe className={`w-4 h-4 shrink-0 ${isPublished ? 'text-emerald-600' : 'text-slate-500'}`} />
                           <span>{portfolio.title || 'Untitled Portfolio'}</span>
                         </div>
                       </td>
 
                       <td className="py-3.5 px-4">
                         <div className="font-medium text-slate-800">{portfolio.ownerName}</div>
-                        <div className="text-[11px] text-slate-400 font-mono">{portfolio.ownerEmail}</div>
+                        <div className="text-xs text-slate-500">{portfolio.ownerEmail}</div>
                       </td>
 
                       <td className="py-3.5 px-4">
                         <div className="space-y-1">
                           {isPublished ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                               <CheckCircle2 className="w-3 h-3" />
                               Live Site
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
                               Draft
                             </span>
                           )}
                           {portfolio.slug && (
-                            <div className="text-[11px] font-mono text-slate-500">
+                            <div className="text-xs text-slate-500">
                               /{portfolio.slug}
                             </div>
                           )}
@@ -822,7 +685,7 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border ${themeCfg.badgeClass}`}>
+                        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium border ${themeCfg.badgeClass}`}>
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
                             style={{ backgroundColor: themeCfg.dotColor }}
@@ -833,11 +696,11 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
 
                       <td className="py-3.5 px-4">
                         <span className="font-semibold text-slate-700">{portfolio.projectCount}</span>
-                        <span className="text-[10px] text-slate-400 ml-1">projects</span>
+                        <span className="text-xs text-slate-500 ml-1">projects</span>
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-500 text-[11px]">
-                        {portfolio.createdAt ? new Date(portfolio.createdAt).toLocaleDateString() : '—'}
+                      <td className="py-3.5 px-4 text-slate-500 text-xs">
+                        {portfolio.createdAt ? new Date(portfolio.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
                       </td>
 
                       <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
@@ -868,7 +731,7 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                           {isPublished && (
                             <button
                               onClick={() => handleUnpublish(portfolio)}
-                              className="p-1.5 text-slate-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all cursor-pointer"
+                              className="p-1.5 text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-all cursor-pointer"
                               title="Revoke Public Link (Unpublish)"
                             >
                               <EyeOff className="w-4 h-4" />
@@ -877,7 +740,7 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
 
                           <button
                             onClick={() => handleDeletePortfolio(portfolio)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
+                            className="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-all cursor-pointer"
                             title="Delete Portfolio"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -895,7 +758,7 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
 
       {/* Pagination Controls */}
       {data && data.totalPages > 1 && (
-        <div className="bg-white px-4 py-3 rounded-2xl border border-slate-200 flex items-center justify-between text-xs text-slate-500 shadow-xs">
+        <div className="bg-white px-4 py-3 rounded-2xl border border-slate-200 flex items-center justify-between text-sm text-slate-500">
           <div>
             Showing <span className="font-semibold text-slate-800">{(data.page - 1) * data.pageSize + 1}</span> to{' '}
             <span className="font-semibold text-slate-800">
@@ -928,10 +791,10 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
 
       {/* Comprehensive Appearance & Live Device Preview Modal */}
       {selectedPortfolio && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#0B1433]/50 animate-fade-in">
           <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden animate-scale-up">
             {/* Modal Header */}
-            <div className="px-5 py-3.5 border-b border-slate-200 bg-white flex items-center justify-between shrink-0">
+            <div className="relative px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 pr-14 sm:pr-16 shrink-0">
               <div className="flex items-center gap-3">
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${
                   selectedPortfolio.publicationStatus === 'published'
@@ -945,15 +808,15 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                     <h3 className="font-bold text-slate-900 text-sm">
                       {selectedPortfolio.title || 'Untitled Portfolio'}
                     </h3>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
                       selectedPortfolio.publicationStatus === 'published'
                         ? 'bg-emerald-100 text-emerald-800'
                         : 'bg-slate-100 text-slate-600'
                     }`}>
-                      {selectedPortfolio.publicationStatus === 'published' ? 'Live on Web' : 'Private Draft'}
+                      {selectedPortfolio.publicationStatus === 'published' ? 'Live' : 'Draft'}
                     </span>
                   </div>
-                  <span className="text-[11px] text-slate-400 font-mono">
+                  <span className="text-xs text-slate-500">
                     Owner: {selectedPortfolio.ownerName} ({selectedPortfolio.ownerEmail})
                   </span>
                 </div>
@@ -962,7 +825,7 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
               {/* View Selector & Device Switcher */}
               <div className="flex items-center gap-3">
                 {/* Modal Tab Switcher */}
-                <div className="flex items-center p-1 bg-slate-100 rounded-xl text-xs">
+                <div className="flex items-center p-1 bg-slate-100 rounded-xl text-sm">
                   <button
                     onClick={() => setModalTab('preview')}
                     className={`px-3 py-1 rounded-lg font-medium transition-all cursor-pointer ${
@@ -971,7 +834,7 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Live Preview
+                    Preview
                   </button>
                   <button
                     onClick={() => setModalTab('appearance')}
@@ -981,13 +844,13 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Appearance &amp; Specs
+                    Details
                   </button>
                 </div>
 
                 {/* Device Viewport Selector (Available in Preview Tab) */}
                 {modalTab === 'preview' && (
-                  <div className="hidden sm:flex items-center p-1 bg-slate-100 rounded-xl text-xs">
+                  <div className="hidden sm:flex items-center p-1 bg-slate-100 rounded-xl text-sm">
                     <button
                       onClick={() => setDeviceMode('desktop')}
                       className={`p-1.5 rounded-lg transition-all cursor-pointer ${
@@ -1020,7 +883,8 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
 
                 <button
                   onClick={() => setSelectedPortfolio(null)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all cursor-pointer"
+                  className="absolute right-3 top-3 p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-all cursor-pointer"
+                  aria-label="Close"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -1042,18 +906,18 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                     }`}
                   >
                     {/* Simulated Browser URL bar */}
-                    <div className="px-3 py-2 bg-slate-100 border-b border-slate-200 flex items-center gap-2 text-xs text-slate-500">
+                    <div className="px-3 py-2 bg-slate-100 border-b border-slate-200 flex items-center gap-2 text-sm text-slate-500">
                       <div className="flex items-center gap-1.5">
                         <div className="w-2.5 h-2.5 rounded-full bg-rose-400" />
                         <div className="w-2.5 h-2.5 rounded-full bg-amber-400" />
                         <div className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
                       </div>
-                      <div className="flex-1 text-center font-mono text-[11px] bg-white py-1 px-3 rounded-lg border border-slate-200 text-slate-700 truncate">
+                      <div className="flex-1 text-center text-xs bg-white py-1 px-3 rounded-lg border border-slate-200 text-slate-700 truncate">
                         {getPublicUrl(selectedPortfolio)}
                       </div>
                       <button
                         onClick={() => handleCopyLink(getPublicUrl(selectedPortfolio), selectedPortfolio.id)}
-                        className="p-1 rounded text-slate-400 hover:text-blue-600 hover:bg-slate-200 cursor-pointer"
+                        className="p-1 rounded text-slate-500 hover:text-blue-600 hover:bg-slate-200 cursor-pointer"
                         title="Copy Public URL"
                       >
                         {copiedId === selectedPortfolio.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
@@ -1077,25 +941,25 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                   {(() => {
                     const themeCfg = THEME_CONFIGS[selectedPortfolio.theme] || THEME_CONFIGS.midnight
                     return (
-                      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+                      <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
                         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                           <div className="flex items-center gap-2">
                             <Palette className="w-5 h-5 text-blue-600" />
-                            <h4 className="font-bold text-slate-900 text-sm">Theme &amp; Appearance Specs</h4>
+                            <h4 className="font-bold text-slate-900 text-sm">Theme</h4>
                           </div>
-                          <span className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${themeCfg.badgeClass}`}>
+                          <span className={`px-2.5 py-1 rounded-full text-sm font-semibold border ${themeCfg.badgeClass}`}>
                             {themeCfg.label}
                           </span>
                         </div>
 
-                        <p className="text-xs text-slate-500 leading-relaxed">
+                        <p className="text-sm text-slate-500 leading-relaxed">
                           {themeCfg.description}
                         </p>
 
                         {/* Palette Swatches */}
                         <div>
-                          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-2">
-                            Color Palette Swatches
+                          <span className="text-xs font-semibold text-slate-500 block mb-2">
+                            Colours
                           </span>
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                             <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
@@ -1103,8 +967,8 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                                 className="w-full h-6 rounded-lg shadow-inner"
                                 style={{ backgroundColor: themeCfg.primaryColor }}
                               />
-                              <span className="text-[10px] text-slate-400 block">Primary Accent</span>
-                              <span className="text-xs font-mono font-bold text-slate-800">{themeCfg.primaryColor}</span>
+                              <span className="text-xs text-slate-500 block">Main</span>
+                              <span className="text-sm font-bold text-slate-800">{themeCfg.primaryColor}</span>
                             </div>
 
                             <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
@@ -1112,8 +976,8 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                                 className="w-full h-6 rounded-lg shadow-inner"
                                 style={{ backgroundColor: themeCfg.accentColor }}
                               />
-                              <span className="text-[10px] text-slate-400 block">Secondary Accent</span>
-                              <span className="text-xs font-mono font-bold text-slate-800">{themeCfg.accentColor}</span>
+                              <span className="text-xs text-slate-500 block">Second</span>
+                              <span className="text-sm font-bold text-slate-800">{themeCfg.accentColor}</span>
                             </div>
 
                             <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
@@ -1121,8 +985,8 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                                 className="w-full h-6 rounded-lg shadow-inner border border-slate-300"
                                 style={{ backgroundColor: themeCfg.bgColor }}
                               />
-                              <span className="text-[10px] text-slate-400 block">Canvas Background</span>
-                              <span className="text-xs font-mono font-bold text-slate-800">{themeCfg.bgColor}</span>
+                              <span className="text-xs text-slate-500 block">Background</span>
+                              <span className="text-sm font-bold text-slate-800">{themeCfg.bgColor}</span>
                             </div>
 
                             <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
@@ -1130,31 +994,30 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                                 className="w-full h-6 rounded-lg shadow-inner"
                                 style={{ backgroundColor: themeCfg.textColor }}
                               />
-                              <span className="text-[10px] text-slate-400 block">Main Typography</span>
-                              <span className="text-xs font-mono font-bold text-slate-800">{themeCfg.textColor}</span>
+                              <span className="text-xs text-slate-500 block">Text</span>
+                              <span className="text-sm font-bold text-slate-800">{themeCfg.textColor}</span>
                             </div>
                           </div>
                         </div>
 
                         {/* Font Specification */}
-                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
+                        <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between text-sm">
                           <span className="text-slate-500 font-medium">Font Family:</span>
-                          <span className="font-mono font-semibold text-slate-800">{themeCfg.fontFamily}</span>
+                          <span className="font-semibold text-slate-800">{themeCfg.fontFamily}</span>
                         </div>
                       </div>
                     )
                   })()}
 
                   {/* Showcased Projects Breakdown */}
-                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <div className="flex items-center gap-2">
                         <FolderGit2 className="w-5 h-5 text-blue-600" />
                         <h4 className="font-bold text-slate-900 text-sm">
-                          Showcased Projects ({selectedPortfolio.projectCount || 0})
+                          Projects ({selectedPortfolio.projectCount || 0})
                         </h4>
                       </div>
-                      <span className="text-xs text-slate-400 font-mono">Real Dynamic Content</span>
                     </div>
 
                     {(() => {
@@ -1162,8 +1025,8 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                       const projects = Array.isArray((rawData as any)?.projects) ? (rawData as any).projects : []
                       if (projects.length === 0) {
                         return (
-                          <p className="text-xs text-slate-400 py-3 text-center">
-                            No projects currently populated in this portfolio record.
+                          <p className="text-sm text-slate-500 py-3 text-center">
+                            No projects added yet.
                           </p>
                         )
                       }
@@ -1172,14 +1035,14 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                           {projects.map((proj: any, idx: number) => (
                             <div key={idx} className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5">
                               <div className="flex items-center justify-between">
-                                <span className="font-bold text-slate-800 text-xs">{proj.title || `Project #${idx + 1}`}</span>
+                                <span className="font-bold text-slate-800 text-sm">{proj.title || `Project #${idx + 1}`}</span>
                                 <div className="flex items-center gap-2">
                                   {proj.liveUrl && (
                                     <a
                                       href={proj.liveUrl}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="text-blue-600 hover:underline text-[11px] flex items-center gap-0.5"
+                                      className="text-blue-600 hover:underline text-xs flex items-center gap-0.5"
                                     >
                                       Live Demo <ExternalLink className="w-3 h-3" />
                                     </a>
@@ -1189,7 +1052,7 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                                       href={proj.githubUrl}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="text-slate-600 hover:underline text-[11px] flex items-center gap-0.5"
+                                      className="text-slate-600 hover:underline text-xs flex items-center gap-0.5"
                                     >
                                       GitHub <ExternalLink className="w-3 h-3" />
                                     </a>
@@ -1197,12 +1060,12 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                                 </div>
                               </div>
                               {proj.description && (
-                                <p className="text-xs text-slate-600 line-clamp-2">{proj.description}</p>
+                                <p className="text-sm text-slate-600 line-clamp-2">{proj.description}</p>
                               )}
                               {Array.isArray(proj.technologies) && proj.technologies.length > 0 && (
                                 <div className="flex flex-wrap gap-1 pt-1">
                                   {proj.technologies.map((t: string, ti: number) => (
-                                    <span key={ti} className="px-2 py-0.5 rounded-md text-[10px] bg-white border border-slate-200 text-slate-700 font-medium">
+                                    <span key={ti} className="px-2 py-0.5 rounded-md text-xs bg-white border border-slate-200 text-slate-700 font-medium">
                                       {t}
                                     </span>
                                   ))}
@@ -1216,11 +1079,11 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                   </div>
 
                   {/* Student Owner & Identity Data */}
-                  <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
                     <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                       <div className="flex items-center gap-2">
                         <User className="w-5 h-5 text-blue-600" />
-                        <h4 className="font-bold text-slate-900 text-sm">Author Profile &amp; Contact</h4>
+                        <h4 className="font-bold text-slate-900 text-sm">Owner</h4>
                       </div>
                       {onNavigateToUser && (
                         <button
@@ -1228,40 +1091,40 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
                             setSelectedPortfolio(null)
                             onNavigateToUser(selectedPortfolio.userId)
                           }}
-                          className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
+                          className="text-sm font-semibold text-blue-600 hover:underline flex items-center gap-1 cursor-pointer"
                         >
-                          View Full User Profile <ArrowUpRight className="w-3.5 h-3.5" />
+                          See this user <ArrowUpRight className="w-3.5 h-3.5" />
                         </button>
                       )}
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                       <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                        <span className="text-slate-400 block mb-0.5 text-[11px]">Display Name</span>
+                        <span className="text-slate-500 block mb-0.5 text-xs">Name</span>
                         <span className="font-bold text-slate-800">{selectedPortfolio.ownerName}</span>
                       </div>
                       <div className="p-3 bg-slate-50 rounded-xl border border-slate-200">
-                        <span className="text-slate-400 block mb-0.5 text-[11px]">Registered Email</span>
-                        <span className="font-mono text-slate-800">{selectedPortfolio.ownerEmail}</span>
+                        <span className="text-slate-500 block mb-0.5 text-xs">Email</span>
+                        <span className="text-slate-800">{selectedPortfolio.ownerEmail}</span>
                       </div>
                     </div>
                   </div>
 
                   {/* Metadata & Timestamps */}
-                  <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs text-xs space-y-2">
+                  <div className="bg-white rounded-2xl border border-slate-200 p-4 text-sm space-y-2">
                     <div className="flex justify-between text-slate-600">
-                      <span>Created Timestamp:</span>
-                      <span className="font-mono font-medium">{new Date(selectedPortfolio.createdAt).toLocaleString()}</span>
+                      <span>Created</span>
+                      <span className="font-medium">{new Date(selectedPortfolio.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                     </div>
                     {selectedPortfolio.publishedAt && (
                       <div className="flex justify-between text-slate-600">
-                        <span>Published Timestamp:</span>
-                        <span className="font-mono font-medium">{new Date(selectedPortfolio.publishedAt).toLocaleString()}</span>
+                        <span>Published</span>
+                        <span className="font-medium">{new Date(selectedPortfolio.publishedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                       </div>
                     )}
                     <div className="flex justify-between text-slate-600">
-                      <span>Last Updated:</span>
-                      <span className="font-mono font-medium">{new Date(selectedPortfolio.updatedAt).toLocaleString()}</span>
+                      <span>Last changed</span>
+                      <span className="font-medium">{new Date(selectedPortfolio.updatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</span>
                     </div>
                   </div>
                 </div>
@@ -1270,48 +1133,48 @@ export const AdminPortfoliosView: React.FC<AdminPortfoliosViewProps> = ({
 
             {/* Modal Bottom Action Bar */}
             <div className="px-5 py-3.5 border-t border-slate-200 bg-white flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-2 w-full sm:w-auto">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                 <a
                   href={getPublicUrl(selectedPortfolio)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-medium text-xs hover:bg-slate-800 transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  className="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-medium text-sm hover:bg-slate-800 transition-all flex items-center gap-1.5 cursor-pointer"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  Open Live in New Tab
+                  Open in new tab
                 </a>
                 <button
                   onClick={() => handleCopyLink(getPublicUrl(selectedPortfolio), selectedPortfolio.id)}
-                  className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                  className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-sm flex items-center gap-1.5 transition-all cursor-pointer"
                 >
                   {copiedId === selectedPortfolio.id ? (
                     <>
                       <Check className="w-3.5 h-3.5 text-emerald-600" />
-                      <span className="text-emerald-700 font-semibold">Copied URL!</span>
+                      <span className="text-emerald-700 font-semibold">Copied</span>
                     </>
                   ) : (
                     <>
                       <Copy className="w-3.5 h-3.5 text-slate-500" />
-                      <span>Copy Public URL</span>
+                      <span>Copy link</span>
                     </>
                   )}
                 </button>
               </div>
 
-              <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
                 {selectedPortfolio.publicationStatus === 'published' && (
                   <button
                     onClick={() => handleUnpublish(selectedPortfolio)}
-                    className="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 font-medium text-xs hover:bg-amber-100 transition-all cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 font-medium text-sm hover:bg-amber-100 transition-all cursor-pointer"
                   >
-                    Unpublish to Draft
+                    Take offline
                   </button>
                 )}
                 <button
                   onClick={() => handleDeletePortfolio(selectedPortfolio)}
-                  className="px-4 py-2 rounded-xl bg-rose-600 text-white font-semibold text-xs hover:bg-rose-700 transition-all shadow-xs cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-rose-600 text-white font-semibold text-sm hover:bg-rose-700 transition-all cursor-pointer"
                 >
-                  Delete Portfolio
+                  Delete portfolio
                 </button>
               </div>
             </div>

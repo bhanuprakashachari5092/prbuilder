@@ -16,6 +16,8 @@ import {
   RefreshCw,
   ExternalLink,
 } from 'lucide-react'
+import { Button } from '../../../components/ui/Button.tsx'
+import { PageHeader } from './AdminUI.tsx'
 import { adminService, type AdminUserItem, type PaginatedResult, type AdminUserAssets } from '../../../services/adminService.ts'
 
 interface AdminUsersViewProps {
@@ -124,62 +126,40 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* View Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-            User Directory &amp; Access Management
-          </h2>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Real registered members from Firebase Authentication and Cloud Firestore profile records.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={handleExportCsv}
-            disabled={!data?.items.length}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-medium text-xs flex items-center gap-2 shadow-sm transition-all disabled:opacity-50 cursor-pointer"
-          >
-            <Download className="w-4 h-4 text-slate-500" />
-            Export Filtered CSV
-          </button>
-          <button
-            onClick={fetchUsers}
-            disabled={isLoading}
-            className="p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-all shadow-sm cursor-pointer"
-            title="Refresh list"
-          >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-      </div>
+      <PageHeader title="Users" subtitle="Everyone who has signed up. Select a row to see their work.">
+        <Button variant="secondary" onClick={fetchUsers} disabled={isLoading} leftIcon={<RefreshCw className={`size-4 ${isLoading ? 'animate-spin' : ''}`} />}>
+          Refresh
+        </Button>
+        <Button onClick={handleExportCsv} disabled={!data?.items.length} leftIcon={<Download className="size-4" />}>
+          Download CSV
+        </Button>
+      </PageHeader>
 
       {/* Search and Filters Bar */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm flex flex-col md:flex-row items-center gap-3">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 flex flex-col md:flex-row items-center gap-3">
         <form onSubmit={handleSearchSubmit} className="relative flex-1 w-full">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by student name, email, or headline..."
-            className="w-full pl-10 pr-4 py-2 text-xs md:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-900 placeholder:text-slate-400"
+            placeholder="Search by name or email"
+            className="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-900 placeholder:text-slate-500"
           />
         </form>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <select
             value={roleFilter}
             onChange={(e) => {
               setRoleFilter(e.target.value)
               setCurrentPage(1)
             }}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
           >
-            <option value="all">All Roles</option>
-            <option value="admin">Administrators Only</option>
-            <option value="user">Standard Members</option>
+            <option value="all">Everyone</option>
+            <option value="admin">Admin only</option>
+            <option value="user">Users only</option>
           </select>
 
           <select
@@ -190,28 +170,28 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
               setSortDir(sd as 'asc' | 'desc')
               setCurrentPage(1)
             }}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
+            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20 cursor-pointer"
           >
-            <option value="created_at:desc">Newest Signups</option>
-            <option value="created_at:asc">Oldest Signups</option>
+            <option value="created_at:desc">Newest first</option>
+            <option value="created_at:asc">Oldest first</option>
             <option value="name:asc">Name (A-Z)</option>
-            <option value="resumes:desc">Most Resumes</option>
-            <option value="portfolios:desc">Most Portfolios</option>
-            <option value="activity:desc">Recent Activity</option>
+            <option value="resumes:desc">Most resumes</option>
+            <option value="portfolios:desc">Most portfolios</option>
+            <option value="activity:desc">Recently active</option>
           </select>
         </div>
       </div>
 
       {/* Error Banner */}
       {error && (
-        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-3">
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-center gap-3">
           <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
           <div className="flex-1">
-            <span className="font-semibold">Unable to query user directory:</span> {error}
+            <span className="font-semibold">The users did not load.</span> {error}
           </div>
           <button
             onClick={fetchUsers}
-            className="px-3 py-1 bg-white border border-rose-300 rounded-lg text-rose-700 font-medium text-xs hover:bg-rose-100/50 cursor-pointer"
+            className="px-3 py-1 bg-white border border-rose-300 rounded-lg text-rose-700 font-medium text-sm hover:bg-rose-100/50 cursor-pointer"
           >
             Retry
           </button>
@@ -219,18 +199,18 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
       )}
 
       {/* Users Table */}
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
+          <table className="w-full min-w-[820px] text-left border-collapse text-sm">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50/75 text-slate-500 font-semibold uppercase tracking-wider">
-                <th className="py-3 px-4">User</th>
-                <th className="py-3 px-4">Role</th>
-                <th className="py-3 px-4">Resumes</th>
-                <th className="py-3 px-4">Portfolios</th>
-                <th className="py-3 px-4">Registered</th>
-                <th className="py-3 px-4">Last Activity</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+              <tr className="border-b border-slate-200 bg-slate-50/75 text-slate-500 font-semibold">
+                <th className="whitespace-nowrap py-3 px-4">User</th>
+                <th className="whitespace-nowrap py-3 px-4">Role</th>
+                <th className="whitespace-nowrap py-3 px-4">Resumes</th>
+                <th className="whitespace-nowrap py-3 px-4">Portfolios</th>
+                <th className="whitespace-nowrap py-3 px-4">Joined</th>
+                <th className="whitespace-nowrap py-3 px-4">Last active</th>
+                <th className="whitespace-nowrap py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -258,9 +238,9 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-500">
                     <User className="w-10 h-10 mx-auto text-slate-300 mb-2" />
-                    <p className="font-medium text-slate-700 text-sm">No registered users matched your query</p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Try clearing search parameters or filtering by another role.
+                    <p className="font-medium text-slate-700 text-sm">No users found</p>
+                    <p className="text-sm text-slate-500 mt-1">
+                      Try another search, or change the filter.
                     </p>
                   </td>
                 </tr>
@@ -274,14 +254,14 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                     >
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold flex items-center justify-center text-xs shadow-sm">
+                          <div className="w-8 h-8 rounded-full bg-[#EAF1FF] text-[#2563EB] font-bold flex items-center justify-center text-sm">
                             {user.displayName.charAt(0).toUpperCase()}
                           </div>
                           <div>
                             <div className="font-semibold text-slate-900 group-hover:text-blue-600 transition-colors">
                               {user.displayName}
                             </div>
-                            <div className="text-slate-500 text-[11px] font-mono">
+                            <div className="text-slate-500 text-xs">
                               {user.email}
                             </div>
                           </div>
@@ -290,13 +270,13 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
 
                       <td className="py-3.5 px-4">
                         {user.isAdmin ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-700 border border-blue-200">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-700 border border-blue-200">
                             <ShieldCheck className="w-3 h-3" />
                             Admin
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600">
-                            Member
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600">
+                            User
                           </span>
                         )}
                       </td>
@@ -309,19 +289,19 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                         <div className="flex items-center gap-1.5">
                           <span className="font-semibold text-slate-700">{user.portfolioCount}</span>
                           {user.publishedPortfolioCount > 0 && (
-                            <span className="text-[10px] text-emerald-600 font-medium">
+                            <span className="text-xs text-emerald-600 font-medium">
                               ({user.publishedPortfolioCount} live)
                             </span>
                           )}
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-500 text-[11px]">
-                        {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : '—'}
+                      <td className="py-3.5 px-4 text-slate-500 text-xs">
+                        {user.createdAt ? new Date(user.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
                       </td>
 
-                      <td className="py-3.5 px-4 text-slate-500 text-[11px]">
-                        {user.lastActivity ? new Date(user.lastActivity).toLocaleDateString() : '—'}
+                      <td className="py-3.5 px-4 text-slate-500 text-xs">
+                        {user.lastActivity ? new Date(user.lastActivity).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}
                       </td>
 
                       <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
@@ -345,7 +325,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
 
         {/* Pagination Footer */}
         {data && data.totalPages > 1 && (
-          <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-between text-xs text-slate-500">
+          <div className="px-4 py-3 border-t border-slate-200 bg-slate-50/50 flex items-center justify-between text-sm text-slate-500">
             <div>
               Showing <span className="font-semibold text-slate-700">{(data.page - 1) * data.pageSize + 1}</span> to{' '}
               <span className="font-semibold text-slate-700">
@@ -379,43 +359,44 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
 
       {/* User Profile Detail Drawer */}
       {selectedUser && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-xs transition-opacity animate-fade-in">
+        <div className="fixed inset-0 z-50 flex justify-end bg-[#0B1433]/50 transition-opacity animate-fade-in">
           <div className="w-full max-w-md bg-white h-full shadow-2xl flex flex-col overflow-hidden animate-slide-left border-l border-slate-200">
             {/* Drawer Header */}
             <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center text-sm shadow-sm">
+                <div className="w-9 h-9 rounded-xl bg-blue-600 text-white font-bold flex items-center justify-center text-sm">
                   {selectedUser.displayName.charAt(0).toUpperCase()}
                 </div>
                 <div>
                   <h3 className="font-bold text-slate-900 text-sm leading-tight">
                     {selectedUser.displayName}
                   </h3>
-                  <p className="text-slate-500 text-xs font-mono">{selectedUser.email}</p>
+                  <p className="text-slate-500 text-sm">{selectedUser.email}</p>
                 </div>
               </div>
               <button
                 onClick={() => setSelectedUser(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-all cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-200 transition-all cursor-pointer"
+                aria-label="Close"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Drawer Body */}
-            <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
+            <div className="p-6 overflow-y-auto space-y-6 flex-1 text-sm">
               {/* Profile Card */}
               <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 font-medium">User ID</span>
-                  <span className="font-mono text-[10px] text-slate-700 select-all">{selectedUser.id}</span>
+                  <span className="text-xs text-slate-700 select-all">{selectedUser.id}</span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 font-medium">Platform Role</span>
-                  <span className={`px-2 py-0.5 rounded-full font-semibold text-[10px] ${
+                  <span className="text-slate-500 font-medium">Role</span>
+                  <span className={`px-2 py-0.5 rounded-full font-semibold text-xs ${
                     selectedUser.isAdmin ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-700'
                   }`}>
-                    {selectedUser.isAdmin ? 'Platform Administrator' : 'Standard Student'}
+                    {selectedUser.isAdmin ? 'Admin' : 'User'}
                   </span>
                 </div>
                 {selectedUser.headline && (
@@ -430,8 +411,8 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
 
               {/* Assets & Usage Metrics */}
               <div>
-                <h4 className="font-semibold text-slate-900 uppercase tracking-wider text-[11px] mb-3">
-                  Studio Assets &amp; Activity
+                <h4 className="font-semibold text-slate-900 text-xs mb-3">
+                  Their work
                 </h4>
                 <div className="grid grid-cols-2 gap-3 mb-3">
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-white">
@@ -440,7 +421,7 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                       <span>Resumes</span>
                     </div>
                     <div className="text-lg font-bold text-slate-900">{selectedUser.resumeCount}</div>
-                    <span className="text-[10px] text-slate-400">Created ATS drafts</span>
+                    <span className="text-xs text-slate-500">Saved resumes</span>
                   </div>
 
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-white">
@@ -449,8 +430,8 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                       <span>Portfolios</span>
                     </div>
                     <div className="text-lg font-bold text-slate-900">{selectedUser.portfolioCount}</div>
-                    <span className="text-[10px] text-emerald-600 font-medium">
-                      {selectedUser.publishedPortfolioCount} published live
+                    <span className="text-xs text-emerald-600 font-medium">
+                      {selectedUser.publishedPortfolioCount} live
                     </span>
                   </div>
                 </div>
@@ -460,14 +441,14 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                   {/* User's Resumes */}
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-slate-800 text-[11px] flex items-center gap-1.5">
+                      <span className="font-semibold text-slate-800 text-xs flex items-center gap-1.5">
                         <FileText className="w-3.5 h-3.5 text-blue-600" />
-                        User Resume Documents
+                        Resumes
                       </span>
                       {onNavigateToResumes && (
                         <button
                           onClick={() => onNavigateToResumes()}
-                          className="text-[10px] text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1 cursor-pointer"
+                          className="text-xs text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1 cursor-pointer"
                         >
                           View in Resumes
                           <ExternalLink className="w-3 h-3" />
@@ -476,23 +457,23 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                     </div>
 
                     {isAssetsLoading ? (
-                      <div className="py-2 text-slate-400 text-center animate-pulse">Loading documents...</div>
+                      <div className="py-2 text-slate-500 text-center animate-pulse">Loading documents...</div>
                     ) : !userAssets?.resumes.length ? (
-                      <p className="text-slate-400 text-[11px] py-1 italic">No resumes created yet by this user.</p>
+                      <p className="text-slate-500 text-xs py-1 italic">No resumes yet.</p>
                     ) : (
                       <div className="divide-y divide-slate-100 max-h-32 overflow-y-auto">
                         {userAssets.resumes.map((res) => (
-                          <div key={res.id} className="py-1.5 flex items-center justify-between text-[11px]">
+                          <div key={res.id} className="py-1.5 flex items-center justify-between text-xs">
                             <div className="truncate pr-2">
                               <span className="font-medium text-slate-800 block truncate">{res.title}</span>
-                              <span className="text-[10px] text-slate-400">{res.template} • {new Date(res.createdAt).toLocaleDateString()}</span>
+                              <span className="text-xs text-slate-500">{res.template} • {new Date(res.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                             </div>
                             {onNavigateToResumes && (
                               <button
                                 onClick={() => onNavigateToResumes(res.id)}
-                                className="px-2 py-0.5 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 text-[10px] font-medium shrink-0 cursor-pointer"
+                                className="px-2 py-0.5 rounded bg-blue-50 text-blue-600 hover:bg-blue-100 text-xs font-medium shrink-0 cursor-pointer"
                               >
-                                Inspect
+                                Open
                               </button>
                             )}
                           </div>
@@ -504,14 +485,14 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                   {/* User's Portfolios */}
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-slate-800 text-[11px] flex items-center gap-1.5">
+                      <span className="font-semibold text-slate-800 text-xs flex items-center gap-1.5">
                         <Globe className="w-3.5 h-3.5 text-emerald-600" />
-                        User Portfolio Websites
+                        Portfolios
                       </span>
                       {onNavigateToPortfolios && (
                         <button
                           onClick={() => onNavigateToPortfolios()}
-                          className="text-[10px] text-emerald-600 hover:text-emerald-700 font-medium flex items-center gap-1 cursor-pointer"
+                          className="text-xs text-emerald-600 hover:text-emerald-700 font-medium flex items-center gap-1 cursor-pointer"
                         >
                           View in Portfolios
                           <ExternalLink className="w-3 h-3" />
@@ -520,23 +501,23 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
                     </div>
 
                     {isAssetsLoading ? (
-                      <div className="py-2 text-slate-400 text-center animate-pulse">Loading websites...</div>
+                      <div className="py-2 text-slate-500 text-center animate-pulse">Loading websites...</div>
                     ) : !userAssets?.portfolios.length ? (
-                      <p className="text-slate-400 text-[11px] py-1 italic">No portfolios created yet by this user.</p>
+                      <p className="text-slate-500 text-xs py-1 italic">No portfolios yet.</p>
                     ) : (
                       <div className="divide-y divide-slate-100 max-h-32 overflow-y-auto">
                         {userAssets.portfolios.map((port) => (
-                          <div key={port.id} className="py-1.5 flex items-center justify-between text-[11px]">
+                          <div key={port.id} className="py-1.5 flex items-center justify-between text-xs">
                             <div className="truncate pr-2">
                               <span className="font-medium text-slate-800 block truncate">{port.title || 'Untitled Portfolio'}</span>
-                              <span className="text-[10px] text-slate-400">
+                              <span className="text-xs text-slate-500">
                                 {port.slug ? `/${port.slug}` : 'draft'} • {port.theme}
                               </span>
                             </div>
-                            <span className={`px-2 py-0.5 rounded-full text-[9px] font-semibold shrink-0 ${
+                            <span className={`px-2 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
                               port.status === 'published' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'
                             }`}>
-                              {port.status}
+                              {port.status === 'published' ? 'Live' : 'Draft'}
                             </span>
                           </div>
                         ))}
@@ -548,33 +529,33 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
 
               {/* Timestamps */}
               <div className="p-4 rounded-xl border border-slate-200 bg-white space-y-2.5">
-                <h4 className="font-semibold text-slate-900 uppercase tracking-wider text-[11px] mb-2">
-                  Session &amp; Security Timeline
+                <h4 className="font-semibold text-slate-900 text-xs mb-2">
+                  Dates
                 </h4>
                 <div className="flex items-center justify-between text-slate-600">
-                  <span className="flex items-center gap-1.5 text-slate-400">
-                    <Calendar className="w-3.5 h-3.5" /> Registration:
+                  <span className="flex items-center gap-1.5 text-slate-500">
+                    <Calendar className="w-3.5 h-3.5" /> Joined
                   </span>
                   <span className="font-medium text-slate-700">
-                    {selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleString() : '—'}
+                    {selectedUser.createdAt ? new Date(selectedUser.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between text-slate-600">
-                  <span className="flex items-center gap-1.5 text-slate-400">
-                    <Clock className="w-3.5 h-3.5" /> Last Profile Update:
+                  <span className="flex items-center gap-1.5 text-slate-500">
+                    <Clock className="w-3.5 h-3.5" /> Profile changed
                   </span>
                   <span className="font-medium text-slate-700">
-                    {selectedUser.updatedAt ? new Date(selectedUser.updatedAt).toLocaleString() : '—'}
+                    {selectedUser.updatedAt ? new Date(selectedUser.updatedAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between text-slate-600">
-                  <span className="flex items-center gap-1.5 text-slate-400">
-                    <Shield className="w-3.5 h-3.5" /> Last Activity:
+                  <span className="flex items-center gap-1.5 text-slate-500">
+                    <Shield className="w-3.5 h-3.5" /> Last active
                   </span>
                   <span className="font-medium text-slate-700">
-                    {selectedUser.lastActivity ? new Date(selectedUser.lastActivity).toLocaleString() : '—'}
+                    {selectedUser.lastActivity ? new Date(selectedUser.lastActivity).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '—'}
                   </span>
                 </div>
               </div>
@@ -585,9 +566,9 @@ export const AdminUsersView: React.FC<AdminUsersViewProps> = ({
             <div className="p-4 border-t border-slate-200 bg-slate-50 flex justify-end">
               <button
                 onClick={() => setSelectedUser(null)}
-                className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-medium text-xs hover:bg-slate-100 transition-all cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 font-medium text-sm hover:bg-slate-100 transition-all cursor-pointer"
               >
-                Close Profile
+                Close
               </button>
             </div>
           </div>

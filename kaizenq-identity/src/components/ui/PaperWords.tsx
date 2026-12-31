@@ -54,6 +54,8 @@ const HOLD = 3200
 /** Pointer push: a loose spring, so papers bounce a little when they return. */
 const PULL = 130
 const DRAG = 13
+/** How long papers stay pushed after a finger lifts, so a quick tap is enough to see them scatter. */
+const TOUCH_HOLD = 420
 
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2)
 
@@ -117,6 +119,7 @@ export const PaperWords: React.FC<PaperWordsProps> = ({ phrases, narrowPhrases, 
     let pointer: { x: number; y: number } | null = null
     let settled = true
     let lastDraw = 0
+    let release = 0
 
     const makePapers = (from: Spot[] | null, to: Spot[]) => {
       const count = Math.max(from?.length ?? 0, to.length)
@@ -232,12 +235,35 @@ export const PaperWords: React.FC<PaperWordsProps> = ({ phrases, narrowPhrases, 
     }
 
     const onPointerMove = (event: PointerEvent) => {
-      if (!ready || reduced) return
+      if (!ready || reduced || event.pointerType === 'touch') return
       pointer = { x: event.offsetX, y: event.offsetY }
       wake()
     }
-    const onPointerLeave = () => {
-      pointer = null
+    const onPointerLeave = (event: PointerEvent) => {
+      if (event.pointerType !== 'touch') pointer = null
+    }
+
+    // Pointer events stop as soon as a finger starts scrolling, and a tap ends before the papers have moved.
+    // Touch events carry on during a scroll, so the papers also react to a finger sliding past them.
+    const onTouch = (event: TouchEvent) => {
+      if (!ready || reduced || !visible) return
+      const finger = event.touches[0]
+      const box = canvas.getBoundingClientRect()
+      const x = finger.clientX - box.left
+      const y = finger.clientY - box.top
+      if (x < 0 || y < 0 || x > box.width || y > box.height) {
+        pointer = null
+        return
+      }
+      window.clearTimeout(release)
+      pointer = { x, y }
+      wake()
+    }
+    const onTouchEnd = () => {
+      window.clearTimeout(release)
+      release = window.setTimeout(() => {
+        pointer = null
+      }, TOUCH_HOLD)
     }
 
     const measure = () => {
@@ -282,6 +308,10 @@ export const PaperWords: React.FC<PaperWordsProps> = ({ phrases, narrowPhrases, 
     canvas.addEventListener('pointermove', onPointerMove)
     canvas.addEventListener('pointerleave', onPointerLeave)
     canvas.addEventListener('pointercancel', onPointerLeave)
+    window.addEventListener('touchstart', onTouch, { passive: true })
+    window.addEventListener('touchmove', onTouch, { passive: true })
+    window.addEventListener('touchend', onTouchEnd)
+    window.addEventListener('touchcancel', onTouchEnd)
     resize.observe(canvas)
     seen.observe(canvas)
 
@@ -299,6 +329,11 @@ export const PaperWords: React.FC<PaperWordsProps> = ({ phrases, narrowPhrases, 
       canvas.removeEventListener('pointermove', onPointerMove)
       canvas.removeEventListener('pointerleave', onPointerLeave)
       canvas.removeEventListener('pointercancel', onPointerLeave)
+      window.clearTimeout(release)
+      window.removeEventListener('touchstart', onTouch)
+      window.removeEventListener('touchmove', onTouch)
+      window.removeEventListener('touchend', onTouchEnd)
+      window.removeEventListener('touchcancel', onTouchEnd)
       resize.disconnect()
       seen.disconnect()
     }

@@ -425,6 +425,65 @@ export function appendLocalAuditLog(item: Omit<AdminAuditLogItem, 'id' | 'create
   }
 }
 
+/** The latest things users did, newest first. */
+function buildRecentActivity(
+  profileDocs: Array<{ id: string; data: () => unknown }>,
+  resumes: Array<Record<string, any>>,
+  portfolios: Array<Record<string, any>>,
+  events: Array<Record<string, any>>,
+): AdminOverviewStats['recentActivity'] {
+  const people = new Map(profileDocs.map((d) => [d.id, d.data() as Record<string, any>]))
+  const entry = (type: string, userId: unknown, details: string, timestamp: unknown, id: string) => {
+    const person = people.get(String(userId || ''))
+    return {
+      id: `${type}-${id}-${timestamp}`,
+      type,
+      userName: String(person?.display_name || person?.email || 'Someone'),
+      userEmail: String(person?.email || ''),
+      details,
+      timestamp: String(timestamp || ''),
+    }
+  }
+  const downloads: Record<string, string> = {
+    resume_pdf_downloaded: 'downloaded a resume PDF',
+    portfolio_zip_downloaded: 'downloaded a portfolio ZIP',
+    portfolio_qr_downloaded: 'downloaded a portfolio QR code',
+  }
+  return [
+    ...[...people].map(([id, p]) => entry('signup', id, 'signed up', p.created_at, id)),
+    ...resumes.map((r, i) => entry('resume_create', r.user_id, 'started a resume', r.created_at, String(r.id ?? i))),
+    ...portfolios.map((p, i) =>
+      entry('portfolio_create', p.user_id, 'started a portfolio', p.created_at, String(p.id ?? i)),
+    ),
+    ...events
+      .filter((e) => downloads[e.event_type])
+      .map((e, i) => entry('download', e.user_id, downloads[e.event_type], e.created_at, String(i))),
+  ]
+    .filter((a) => a.timestamp)
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+    .slice(0, 8)
+}
+
+/** How many parts of a resume have something in them. */
+function countFilledSections(resumeData: unknown): number {
+  if (!isRecord(resumeData)) return 0
+  return Object.values(resumeData).filter((part) => {
+    if (Array.isArray(part)) return part.length > 0
+    if (typeof part === 'string') return part.trim() !== ''
+    return isRecord(part) && Object.values(part).some((v) => typeof v === 'string' && v.trim() !== '')
+  }).length
+}
+
+function sortItems<T>(items: T[], pick: ((item: T) => string | number | null) | undefined, dir: 'asc' | 'desc' = 'desc') {
+  if (!pick) return items
+  const sign = dir === 'asc' ? 1 : -1
+  return [...items].sort((a, b) => {
+    const x = pick(a) ?? ''
+    const y = pick(b) ?? ''
+    return sign * (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y)))
+  })
+}
+
 export const adminService = {
   /**
    * Record real user activity event to public.analytics_events
@@ -527,6 +586,12 @@ export const adminService = {
       const publishedPortfolios = portfolios.filter((p) => p.publication_status === 'published').length
       const draftPortfolios = portfolios.filter((p) => p.publication_status !== 'published').length
 
+      const resumeOwners = new Set(resumes.map((r) => r.user_id).filter(Boolean))
+      const portfolioOwners = new Set(portfolios.map((p) => p.user_id).filter(Boolean))
+      const allUserIds = new Set([...profilesSnap.docs.map((d) => d.id), ...resumeOwners, ...portfolioOwners])
+      const usersWithBoth = [...resumeOwners].filter((id) => portfolioOwners.has(id)).length
+      const usersWithAny = new Set([...resumeOwners, ...portfolioOwners]).size
+
       const resumeDownloads = events.filter((e) => e.event_type === 'resume_pdf_downloaded').length
       const portfolioZipDownloads = events.filter((e) => e.event_type === 'portfolio_zip_downloaded').length
       const qrDownloads = events.filter((e) => e.event_type === 'portfolio_qr_downloaded').length
@@ -559,7 +624,7 @@ export const adminService = {
           total: totalR,
           last7Days: resumes7d || 0,
           prev7Days: resumesPrev7d || 0,
-          uniqueCreators: totalR,
+          uniqueCreators: resumeOwners.size,
           downloads: resumeDownloads,
           downloadRatePct: resumeDownloadRate,
           templatesBreakdown: {
@@ -574,7 +639,7 @@ export const adminService = {
           prev7Days: portfoliosPrev7d || 0,
           published: publishedPortfolios || 0,
           draft: draftPortfolios || 0,
-          uniqueCreators: totalP,
+          uniqueCreators: portfolioOwners.size,
           zipDownloads: portfolioZipDownloads,
           qrDownloads: qrDownloads,
           downloadRatePct: portfolioDownloadRate,
@@ -593,11 +658,11 @@ export const adminService = {
           last7Days: last7dDownloads,
         },
         engagement: {
-          usersWithBoth: Math.min(totalR, totalP),
-          usersResumesOnly: Math.max(0, totalR - totalP),
-          usersPortfoliosOnly: Math.max(0, totalP - totalR),
-          usersNeither: Math.max(0, totalU - Math.max(totalR, totalP)),
-          conversionRate: totalU > 0 ? Math.round((Math.max(totalR, totalP) / totalU) * 100) : 0,
+          usersWithBoth,
+          usersResumesOnly: resumeOwners.size - usersWithBoth,
+          usersPortfoliosOnly: portfolioOwners.size - usersWithBoth,
+          usersNeither: allUserIds.size - usersWithAny,
+          conversionRate: allUserIds.size > 0 ? Math.round((usersWithAny / allUserIds.size) * 100) : 0,
         },
         revenue: {
           totalPaise: totalRevenuePaise,
@@ -608,7 +673,7 @@ export const adminService = {
           last7DaysRupees: Math.round((totalRevenuePaise / 100) * 100) / 100,
           pendingCount: pendingOrders,
         },
-        recentActivity: [],
+        recentActivity: buildRecentActivity(profilesSnap.docs, resumes, portfolios, events),
       }
 
       return { data: directStats, error: null }
@@ -630,10 +695,11 @@ export const adminService = {
     }
 
     try {
-      const [profilesSnap, resumesSnap, portfoliosSnap] = await Promise.all([
+      const [profilesSnap, resumesSnap, portfoliosSnap, eventsSnap] = await Promise.all([
         getDocs(query(collection(db, 'profiles'), limit(1000))),
         getDocs(query(collection(db, 'resumes'), limit(1000))),
         getDocs(query(collection(db, 'portfolios'), limit(1000))),
+        getDocs(query(collection(db, 'analytics_events'), limit(1000))),
       ])
 
       const byDate = new Map(zeroSeries.map((pt) => [pt.date, { ...pt }]))
@@ -657,6 +723,17 @@ export const adminService = {
           if (data.publication_status === 'published') bucket.publishedPortfolios += 1
           else bucket.draftPortfolios += 1
         }
+      })
+
+      eventsSnap.docs.forEach((d) => {
+        const event = d.data()
+        const bucket = byDate.get(String(event.created_at || '').slice(0, 10))
+        if (!bucket) return
+        if (event.event_type === 'resume_pdf_downloaded') bucket.resumeDownloads = (bucket.resumeDownloads || 0) + 1
+        else if (event.event_type === 'portfolio_zip_downloaded')
+          bucket.portfolioDownloads = (bucket.portfolioDownloads || 0) + 1
+        else return
+        bucket.totalDownloads = (bucket.totalDownloads || 0) + 1
       })
 
       return { data: Array.from(byDate.values()), error: null }
@@ -691,13 +768,30 @@ export const adminService = {
     }
 
     try {
-      const snaps = await getDocs(query(collection(db, 'profiles'), limit(500)))
+      const [snaps, resumeSnaps, portfolioSnaps] = await Promise.all([
+        getDocs(query(collection(db, 'profiles'), limit(500))),
+        getDocs(query(collection(db, 'resumes'), limit(1000))),
+        getDocs(query(collection(db, 'portfolios'), limit(1000))),
+      ])
+      const tally = (docs: Array<{ data: () => unknown }>) => {
+        const counts = new Map<string, number>()
+        for (const d of docs) {
+          const owner = String((d.data() as Record<string, any>).user_id || '')
+          counts.set(owner, (counts.get(owner) || 0) + 1)
+        }
+        return counts
+      }
+      const resumeCounts = tally(resumeSnaps.docs)
+      const portfolioCounts = tally(portfolioSnaps.docs)
+      const publishedCounts = tally(
+        portfolioSnaps.docs.filter((d) => d.data().publication_status === 'published'),
+      )
       let items: AdminUserItem[] = snaps.docs.map((d) => {
         const r = d.data() as Record<string, any>
         return {
           id: String(r.id || d.id),
           displayName: String(r.display_name || 'Member Student'),
-          email: String(r.email || 'private@workspace.internal'),
+          email: String(r.email || ''),
           headline: r.headline || null,
           avatarPath: r.avatar_path || null,
           // Only the owner can load this list, so the signed-in account is the one admin
@@ -705,9 +799,9 @@ export const adminService = {
           createdAt: String(r.created_at || new Date().toISOString()),
           updatedAt: String(r.updated_at || new Date().toISOString()),
           lastSignInAt: String(r.updated_at || new Date().toISOString()),
-          resumeCount: 0,
-          portfolioCount: 0,
-          publishedPortfolioCount: 0,
+          resumeCount: resumeCounts.get(d.id) || 0,
+          portfolioCount: portfolioCounts.get(d.id) || 0,
+          publishedPortfolioCount: publishedCounts.get(d.id) || 0,
           lastActivity: String(r.updated_at || new Date().toISOString()),
         }
       })
@@ -718,6 +812,15 @@ export const adminService = {
       }
       if (params.roleFilter === 'admin') items = items.filter((u) => u.isAdmin)
       else if (params.roleFilter === 'user') items = items.filter((u) => !u.isAdmin)
+
+      const userSort: Record<string, (u: AdminUserItem) => string | number | null> = {
+        created_at: (u) => u.createdAt,
+        name: (u) => u.displayName,
+        resumes: (u) => u.resumeCount,
+        portfolios: (u) => u.portfolioCount,
+        activity: (u) => u.lastActivity,
+      }
+      items = sortItems(items, userSort[params.sortBy || ''], params.sortDir)
 
       const total = items.length
       const from = (page - 1) * pageSize
@@ -771,9 +874,9 @@ export const adminService = {
           userId: String(r.user_id || d.id),
           title: String(r.title || 'ATS Resume'),
           selectedTemplate: isResumeTemplateId(r.selected_template) ? r.selected_template : 'classic',
-          ownerName: String(r.resume_data?.personalInfo?.fullName || 'Author Student'),
-          ownerEmail: String(r.resume_data?.personalInfo?.email || 'student@prbuilder.me'),
-          sectionCount: 4,
+          ownerName: String(r.resume_data?.personalInfo?.fullName || 'No name yet'),
+          ownerEmail: String(r.resume_data?.personalInfo?.email || ''),
+          sectionCount: countFilledSections(r.resume_data),
           createdAt: String(r.created_at || new Date().toISOString()),
           updatedAt: String(r.updated_at || new Date().toISOString()),
         }
@@ -781,11 +884,19 @@ export const adminService = {
 
       if (params.search?.trim()) {
         const s = params.search.trim().toLowerCase()
-        items = items.filter((r) => r.title.toLowerCase().includes(s))
+        items = items.filter((r) => `${r.title} ${r.ownerName} ${r.ownerEmail}`.toLowerCase().includes(s))
       }
       if (params.templateFilter && isResumeTemplateId(params.templateFilter)) {
         items = items.filter((r) => r.selectedTemplate === params.templateFilter)
       }
+
+      const resumeSort: Record<string, (r: AdminResumeItem) => string> = {
+        created_at: (r) => r.createdAt,
+        updated_at: (r) => r.updatedAt,
+        title: (r) => r.title,
+        owner: (r) => r.ownerName,
+      }
+      items = sortItems(items, resumeSort[params.sortBy || ''], params.sortDir)
 
       const total = items.length
       const from = (page - 1) * pageSize
@@ -856,8 +967,8 @@ export const adminService = {
           theme,
           publicationStatus: status,
           publishedAt: p.published_at ? String(p.published_at) : null,
-          ownerName: typeof rawProfile.fullName === 'string' ? rawProfile.fullName : 'Student Member',
-          ownerEmail: typeof rawProfile.email === 'string' ? rawProfile.email : 'student@prbuilder.me',
+          ownerName: typeof rawProfile.fullName === 'string' ? rawProfile.fullName : 'No name yet',
+          ownerEmail: typeof rawProfile.email === 'string' ? rawProfile.email : '',
           projectCount: rawProjects.length,
           customHostname: null,
           portfolioData: (rawData as unknown) as PortfolioData,
@@ -868,7 +979,9 @@ export const adminService = {
 
       if (params.search?.trim()) {
         const s = params.search.trim().toLowerCase()
-        items = items.filter((p) => (p.title || '').toLowerCase().includes(s) || (p.slug || '').toLowerCase().includes(s))
+        items = items.filter((p) =>
+          `${p.title} ${p.slug || ''} ${p.ownerName} ${p.ownerEmail}`.toLowerCase().includes(s),
+        )
       }
       if (params.statusFilter && isPublicationStatus(params.statusFilter)) {
         items = items.filter((p) => p.publicationStatus === params.statusFilter)
@@ -876,6 +989,14 @@ export const adminService = {
       if (params.themeFilter && isPortfolioThemeId(params.themeFilter)) {
         items = items.filter((p) => p.theme === params.themeFilter)
       }
+
+      const portfolioSort: Record<string, (p: AdminPortfolioItem) => string | null> = {
+        created_at: (p) => p.createdAt,
+        published_at: (p) => p.publishedAt,
+        title: (p) => p.title,
+        owner: (p) => p.ownerName,
+      }
+      items = sortItems(items, portfolioSort[params.sortBy || ''], params.sortDir)
 
       const total = items.length
       const from = (page - 1) * pageSize
@@ -957,7 +1078,9 @@ export const adminService = {
 
       if (params.search?.trim()) {
         const s = params.search.trim().toLowerCase()
-        items = items.filter((l) => l.action.toLowerCase().includes(s))
+        items = items.filter((l) =>
+          `${l.action} ${l.action.replaceAll('_', ' ')} ${l.adminEmail} ${l.targetId || ''}`.toLowerCase().includes(s),
+        )
       }
       if (params.actionFilter && params.actionFilter !== 'all') {
         items = items.filter((l) => l.action === params.actionFilter)
