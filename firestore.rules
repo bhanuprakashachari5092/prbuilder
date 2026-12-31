@@ -15,7 +15,7 @@ service cloud.firestore {
       // Only the owner, and only once Firebase has confirmed the address:
       // anyone can sign up with an email they do not own.
       return isSignedIn() &&
-        request.auth.token.email == 'adminpr@gmail.com' &&
+        request.auth.token.email == 'shaivikagroups@gmail.com' &&
         request.auth.token.email_verified == true;
     }
 
