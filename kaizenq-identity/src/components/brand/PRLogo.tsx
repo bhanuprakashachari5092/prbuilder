@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'motion/react'
 import prMonogramPng from '../../assets/pr-monogram.png'
+import { MONOGRAM_PATHS } from './monogramPaths.ts'
 import { cn } from '../../lib/utils.ts'
 import { useReducedMotion } from '../../hooks/useReducedMotion.ts'
 
@@ -19,6 +20,8 @@ export interface PRLogoProps {
   renderMode?: 'vector' | 'raster'
   /** Color theme for typography lockup */
   theme?: 'light' | 'dark'
+  /** Sets the monogram on a navy tile, like the site icon, so the silver stands out on white */
+  tile?: boolean
   /** Optional click handler */
   onClick?: () => void
   /** Optional animation effect on monogram hover */
@@ -74,41 +77,16 @@ export const PRMonogramVector: React.FC<{ className?: string; style?: React.CSSP
       </defs>
 
       <g filter="url(#prLogoShadow)">
-        {/* 1. Outer Geometric Shield Frame */}
-        <path
-          d="M 7,10 L 320,10 L 320,163 L 261,215 L 243,196 L 293,151 L 293,38 L 34,38 L 34,276 L 85,276 L 85,304 L 7,304 Z"
-          fill="url(#prLogoSilver)"
-          stroke="url(#prLogoStroke)"
-          strokeWidth="1.2"
-          strokeLinejoin="miter"
-        />
-
-        {/* 2. Upper PR Loop & Long Diagonal Slash */}
-        <path
-          d="M 84,81 L 244,81 L 244,118 L 86,262 L 84,228 L 214,109 L 84,109 Z"
-          fill="url(#prLogoSilver)"
-          stroke="url(#prLogoStroke)"
-          strokeWidth="1.2"
-          strokeLinejoin="miter"
-        />
-
-        {/* 3. Middle Horizontal Bar of P */}
-        <path
-          d="M 84,142 L 156,142 L 129,169 L 84,169 Z"
-          fill="url(#prLogoSilver)"
-          stroke="url(#prLogoStroke)"
-          strokeWidth="1.2"
-          strokeLinejoin="miter"
-        />
-
-        {/* 4. Bottom-Right Dynamic Chevron */}
-        <path
-          d="M 176,197 L 208,228 L 233,205 L 252,223 L 208,264 L 158,215 Z"
-          fill="url(#prLogoSilver)"
-          stroke="url(#prLogoStroke)"
-          strokeWidth="1.2"
-          strokeLinejoin="miter"
-        />
+        {MONOGRAM_PATHS.map((path) => (
+          <path
+            key={path}
+            d={path}
+            fill="url(#prLogoSilver)"
+            stroke="url(#prLogoStroke)"
+            strokeWidth="1.2"
+            strokeLinejoin="miter"
+          />
+        ))}
       </g>
     </svg>
   )
@@ -127,6 +105,7 @@ export const PRLogo: React.FC<PRLogoProps> = ({
   className,
   renderMode = 'vector',
   theme = 'light',
+  tile = false,
   onClick,
   animated = false,
   animatedWordmark = false,
@@ -177,7 +156,10 @@ export const PRLogo: React.FC<PRLogoProps> = ({
       {/* Monogram Symbol */}
       <div
         style={{ width: `${dimensions}px`, height: `${dimensions}px` }}
-        className="relative shrink-0 flex items-center justify-center"
+        className={cn(
+          'relative shrink-0 flex items-center justify-center',
+          tile && 'rounded-xl p-[7px] bg-[linear-gradient(145deg,#2563EB,#14214F_75%)] shadow-[0_4px_12px_rgba(20,33,79,0.28)]',
+        )}
       >
         {renderMode === 'vector' ? (
           <PRMonogramVector />
