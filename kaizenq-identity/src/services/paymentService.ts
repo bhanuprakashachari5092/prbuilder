@@ -224,6 +224,21 @@ const DEFAULT_PRODUCTS: PaymentProduct[] = [
   },
 ]
 
+/**
+ * The built-in products with any saved changes on top. A saved record may hold only the field that was
+ * changed (a price, or on/off), so it must never stand in for the whole list.
+ */
+function withBuiltInProducts(saved: Array<Partial<PaymentProduct>>): PaymentProduct[] {
+  const byId = new Map(saved.map((p) => [p.id, p]))
+  const builtInIds = new Set(DEFAULT_PRODUCTS.map((p) => p.id))
+  return [
+    ...DEFAULT_PRODUCTS.map((p) => ({ ...p, ...byId.get(p.id) })),
+    ...saved
+      .filter((p) => p.id && !builtInIds.has(p.id))
+      .map((p) => ({ is_active: false, ...p, name: p.name || p.id }) as PaymentProduct),
+  ]
+}
+
 // In-memory fallback for local offline / test runs
 const localEntitlementsMap = new Map<string, Set<string>>()
 const localOrdersMap = new Map<string, CreateOrderResult & { paidAt?: string; utr?: string; userName?: string }>()
@@ -324,12 +339,10 @@ export const paymentService = {
       return { data: [...DEFAULT_PRODUCTS], error: null }
     }
     try {
-      const snaps = await getDocs(query(collection(db, 'payment_products'), where('is_active', '==', true)))
-      const data = snaps.docs.map((d) => d.data() as PaymentProduct).sort((a, b) => a.price_paise - b.price_paise)
-
-      if (!data || data.length === 0) {
-        return { data: [...DEFAULT_PRODUCTS], error: null }
-      }
+      const snaps = await getDocs(collection(db, 'payment_products'))
+      const data = withBuiltInProducts(snaps.docs.map((d) => d.data() as Partial<PaymentProduct>))
+        .filter((p) => p.is_active && p.price_paise > 0)
+        .sort((a, b) => a.price_paise - b.price_paise)
 
       // Merge local admin overrides if table has not updated yet
       let overrides: Record<string, number> = {}
@@ -1042,7 +1055,7 @@ export const paymentService = {
       for (let i = 13; i >= 0; i--) {
         const d = new Date(Date.now() - i * 86400000)
         const dateKey = d.toISOString().slice(0, 10)
-        const label = i === 0 ? 'Today (Live)' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+        const label = i === 0 ? 'Today' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
         trendMap.set(dateKey, { date: dateKey, label, revenueRupees: 0, paidCount: 0 })
       }
 
@@ -1137,10 +1150,7 @@ export const paymentService = {
       ])
 
       const dbOrders = ordersSnap.docs.map((d) => d.data())
-      const dbProducts =
-        !productsSnap.empty
-          ? productsSnap.docs.map((d) => d.data())
-          : DEFAULT_PRODUCTS
+      const dbProducts = withBuiltInProducts(productsSnap.docs.map((d) => d.data() as Partial<PaymentProduct>))
 
       const combinedOrders: any[] = [...dbOrders]
       for (const ord of localOrdersMap.values()) {
@@ -1410,7 +1420,7 @@ export const paymentService = {
         getDocs(query(collection(db, 'payment_orders'), where('status', '==', 'paid'))),
       ])
 
-      const tableData = productsSnap.docs.map((d) => d.data() as PaymentProduct)
+      const tableData = withBuiltInProducts(productsSnap.docs.map((d) => d.data() as Partial<PaymentProduct>))
       const ordersData = ordersSnap.docs.map((d) => d.data() as { product_id?: string; amount_paise?: number })
 
       if (tableData && tableData.length > 0) {

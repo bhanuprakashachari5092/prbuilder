@@ -13,15 +13,15 @@ import {
   LogOut,
   ExternalLink,
   Search,
-  Bell,
   RefreshCw,
-  AlertTriangle,
-  CheckCircle2,
   CreditCard,
   Tag,
-  DollarSign,
+  IndianRupee,
+  PanelLeft,
 } from 'lucide-react'
 import { PRLogo } from '../../components/brand/PRLogo.tsx'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
+import { cn } from '../../lib/utils.ts'
 import { useAuth } from '../../app/providers/AuthContext.tsx'
 import { collection, onSnapshot } from 'firebase/firestore'
 import { db, isFirebaseConfigured } from '../../lib/firebase.ts'
@@ -49,22 +49,44 @@ interface NavItem {
   id: AdminTab
   label: string
   icon: React.ComponentType<{ className?: string }>
-  badge?: string
 }
 
-const NAV_ITEMS: NavItem[] = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'users', label: 'User Management', icon: Users },
-  { id: 'resumes', label: 'Resume Management', icon: FileText },
-  { id: 'portfolios', label: 'Portfolio Management', icon: Globe },
-  { id: 'payments', label: 'Payments & Revenue', icon: CreditCard },
-  { id: 'coupons', label: 'Coupons & Promos', icon: Tag },
-  { id: 'pricing', label: 'Pricing & Catalog', icon: DollarSign },
-  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { id: 'reports', label: 'Reports / Export', icon: FileSpreadsheet },
-  { id: 'audit-logs', label: 'Audit Logs', icon: ShieldCheck },
-  { id: 'settings', label: 'Settings', icon: Settings },
+const NAV_GROUPS: Array<{ label: string; items: NavItem[] }> = [
+  { label: 'Home', items: [{ id: 'overview', label: 'Overview', icon: LayoutDashboard }] },
+  {
+    label: 'People and work',
+    items: [
+      { id: 'users', label: 'Users', icon: Users },
+      { id: 'resumes', label: 'Resumes', icon: FileText },
+      { id: 'portfolios', label: 'Portfolios', icon: Globe },
+    ],
+  },
+  {
+    label: 'Money',
+    items: [
+      { id: 'payments', label: 'Payments', icon: CreditCard },
+      { id: 'coupons', label: 'Coupons', icon: Tag },
+      { id: 'pricing', label: 'Prices', icon: IndianRupee },
+    ],
+  },
+  {
+    label: 'Numbers',
+    items: [
+      { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+      { id: 'reports', label: 'Downloads', icon: FileSpreadsheet },
+    ],
+  },
+  {
+    label: 'Site',
+    items: [
+      { id: 'audit-logs', label: 'Admin history', icon: ShieldCheck },
+      { id: 'settings', label: 'Settings', icon: Settings },
+    ],
+  },
 ]
+
+/** These pages have no search box of their own, so the top bar offers one for users. */
+const TABS_WITH_USER_SEARCH: AdminTab[] = ['overview', 'analytics', 'reports', 'settings']
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) => {
   const { user, profile, signOut } = useAuth()
@@ -85,9 +107,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
   const [selectedResumeId, setSelectedResumeId] = useState<string | null>(null)
   const [selectedPortfolioId, setSelectedPortfolioId] = useState<string | null>(null)
 
-  // Notifications popover
-  const [showNotifications, setShowNotifications] = useState(false)
-
   // Confirmation modal state
   const [confirmationModal, setConfirmationModal] = useState<AdminConfirmationModalState>({
     isOpen: false,
@@ -97,6 +116,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
     confirmVariant: 'primary',
     onConfirm: () => {},
   })
+  const [isConfirming, setIsConfirming] = useState(false)
+  const [confirmError, setConfirmError] = useState<string | null>(null)
 
   const loadStats = useCallback(async () => {
     setIsStatsLoading(true)
@@ -143,6 +164,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
   }, [loadStats])
 
   const handleOpenConfirmation = (state: AdminConfirmationModalState) => {
+    setConfirmError(null)
     setConfirmationModal(state)
   }
 
@@ -151,6 +173,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
   }
 
   const handleConfirmAction = async () => {
+    setIsConfirming(true)
+    setConfirmError(null)
     try {
       await confirmationModal.onConfirm()
       handleCloseConfirmation()
@@ -158,255 +182,210 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
       loadStats()
     } catch (err) {
       console.error('Confirmation action error:', err)
+      setConfirmError('That did not work. Please check your connection and try again.')
+    } finally {
+      setIsConfirming(false)
     }
   }
 
+  const openTab = (tab: AdminTab) => {
+    setSelectedUserId(null)
+    setSelectedResumeId(null)
+    setSelectedPortfolioId(null)
+    setSearchQuery('')
+    setActiveTab(tab)
+    setIsMobileMenuOpen(false)
+    window.scrollTo({ top: 0 })
+  }
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setIsMobileMenuOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [isMobileMenuOpen])
+
+  const activeGroup = NAV_GROUPS.find((g) => g.items.some((i) => i.id === activeTab))
+  const activeItem = activeGroup?.items.find((i) => i.id === activeTab)
+  const adminName = profile?.display_name || user?.email || 'Admin'
+  const initial = adminName.charAt(0).toUpperCase()
+
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex text-slate-800 font-sans selection:bg-blue-100 selection:text-blue-900">
+    <div className="min-h-screen bg-[#F5F8FF] flex text-[#334155] font-sans selection:bg-blue-100 selection:text-blue-900">
       {/* Mobile Sidebar Backdrop */}
       {isMobileMenuOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs lg:hidden"
-          onClick={() => setIsMobileMenuOpen(false)}
-        />
+        <div className="fixed inset-0 z-40 bg-[#0B1433]/50 lg:hidden" onClick={() => setIsMobileMenuOpen(false)} />
       )}
 
       {/* Sidebar Navigation */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 bg-white border-r border-slate-200/90 flex flex-col transition-all duration-300 ease-in-out ${
-          isMobileMenuOpen ? 'translate-x-0 w-64' : '-translate-x-full lg:translate-x-0'
-        } ${isSidebarCollapsed ? 'lg:w-20' : 'lg:w-64'}`}
+        className={cn(
+          'fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-[linear-gradient(180deg,#14214F,#0E1839)] text-white transition-[translate,width,visibility] duration-300 ease-out lg:visible lg:translate-x-0',
+          isMobileMenuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full',
+          isSidebarCollapsed && 'lg:w-20',
+        )}
       >
-        {/* Sidebar Brand Header */}
-        <div className="h-16 flex items-center justify-between px-5 border-b border-slate-100">
-          <div className="flex items-center gap-3 overflow-hidden">
-            <PRLogo size="sm" animated={false} />
-            {!isSidebarCollapsed && (
-              <div>
-                <div className="font-bold text-slate-900 text-sm tracking-tight leading-none">
-                  PR Builder
-                </div>
-                <div className="flex items-center gap-1 mt-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-600" />
-                  <span className="text-[10px] font-semibold text-blue-700 uppercase tracking-wider">
-                    Admin Console
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-
+        <div className={cn('flex h-16 shrink-0 items-center justify-between px-5', isSidebarCollapsed && 'lg:justify-center lg:px-0')}>
+          <span className={cn(isSidebarCollapsed && 'lg:hidden')}>
+            <PRLogo size="md" tile theme="dark" tagline="Admin" />
+          </span>
+          {isSidebarCollapsed && (
+            <span className="hidden lg:block">
+              <PRLogo size="md" tile monogramOnly />
+            </span>
+          )}
           <button
+            type="button"
             onClick={() => setIsMobileMenuOpen(false)}
-            className="lg:hidden p-1.5 text-slate-400 hover:text-slate-600 rounded-lg"
+            className="lg:hidden grid size-10 place-items-center rounded-xl text-white/70 hover:bg-white/10 hover:text-white"
+            aria-label="Close menu"
           >
-            <X className="w-5 h-5" />
+            <X className="size-5" />
           </button>
         </div>
 
-        {/* Navigation Items */}
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon
-            const isActive = activeTab === item.id
-            return (
-              <button
-                key={item.id}
-                onClick={() => {
-                  setActiveTab(item.id)
-                  setIsMobileMenuOpen(false)
-                }}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-medium transition-all group cursor-pointer ${
-                  isActive
-                    ? 'bg-blue-50 text-blue-700 font-semibold shadow-xs'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                } ${isSidebarCollapsed ? 'justify-center px-0' : ''}`}
-                title={isSidebarCollapsed ? item.label : undefined}
-              >
-                <Icon
-                  className={`w-4 h-4 shrink-0 transition-colors ${
-                    isActive ? 'text-blue-600' : 'text-slate-400 group-hover:text-slate-600'
-                  }`}
-                />
-                {!isSidebarCollapsed && <span className="truncate">{item.label}</span>}
-              </button>
-            )
-          })}
+        <nav aria-label="Admin pages" className="flex-1 overflow-y-auto px-3 pb-4 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.25)_transparent]">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label} className="mt-4 first:mt-2">
+              <p className={cn('mb-1 px-3 text-xs font-medium text-[#9FB0DC]', isSidebarCollapsed && 'lg:sr-only')}>
+                {group.label}
+              </p>
+              {group.items.map(({ id, label, icon: Icon }) => {
+                const isActive = activeTab === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => openTab(id)}
+                    aria-current={isActive ? 'page' : undefined}
+                    title={isSidebarCollapsed ? label : undefined}
+                    className={cn(
+                      'flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-white',
+                      isActive ? 'bg-white text-[#14214F]' : 'text-[#D5DEF5] hover:bg-white/10 hover:text-white',
+                      isSidebarCollapsed && 'lg:justify-center lg:px-0',
+                    )}
+                  >
+                    <Icon className={cn('size-[18px] shrink-0', isActive && 'text-[#2563EB]')} />
+                    <span className={cn('truncate', isSidebarCollapsed && 'lg:sr-only')}>{label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ))}
         </nav>
 
-        {/* Sidebar Footer: Public Homepage Link & Admin Badge */}
-        <div className="p-3 border-t border-slate-100 space-y-2">
+        <div className="shrink-0 space-y-1 border-t border-white/10 p-3">
           {onExitToHome && (
             <button
+              type="button"
               onClick={onExitToHome}
-              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-all cursor-pointer ${
-                isSidebarCollapsed ? 'justify-center px-0' : ''
-              }`}
-              title="View Public Homepage"
+              title={isSidebarCollapsed ? 'Open the website' : undefined}
+              className={cn(
+                'flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#D5DEF5] transition-colors hover:bg-white/10 hover:text-white',
+                isSidebarCollapsed && 'lg:justify-center lg:px-0',
+              )}
             >
-              <ExternalLink className="w-4 h-4 text-slate-400 shrink-0" />
-              {!isSidebarCollapsed && <span className="truncate">Public Homepage</span>}
+              <ExternalLink className="size-[18px] shrink-0" />
+              <span className={cn(isSidebarCollapsed && 'lg:sr-only')}>Open the website</span>
             </button>
           )}
-
-          {!isSidebarCollapsed && (
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                {(profile?.display_name || user?.email || 'A').charAt(0).toUpperCase()}
-              </div>
-              <div className="overflow-hidden flex-1">
-                <div className="font-semibold text-slate-900 text-[11px] truncate">
-                  {profile?.display_name || 'Platform Admin'}
-                </div>
-                <div className="text-[10px] text-slate-400 font-mono truncate">
-                  {user?.email || 'admin@prbuilder.in'}
-                </div>
-              </div>
-            </div>
-          )}
+          <button
+            type="button"
+            onClick={signOut}
+            title={isSidebarCollapsed ? 'Sign out' : undefined}
+            className={cn(
+              'flex w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#D5DEF5] transition-colors hover:bg-white/10 hover:text-white',
+              isSidebarCollapsed && 'lg:justify-center lg:px-0',
+            )}
+          >
+            <LogOut className="size-[18px] shrink-0" />
+            <span className={cn(isSidebarCollapsed && 'lg:sr-only')}>Sign out</span>
+          </button>
         </div>
       </aside>
 
       {/* Main Content Area */}
       <div
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out ${
-          isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64'
-        }`}
+        className={cn(
+          'flex min-w-0 flex-1 flex-col transition-[padding] duration-300 ease-out',
+          isSidebarCollapsed ? 'lg:pl-20' : 'lg:pl-64',
+        )}
       >
         {/* Top Navigation Bar */}
-        <header className="h-16 bg-white border-b border-slate-200/80 sticky top-0 z-30 px-4 md:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 flex-1 max-w-md">
-            <button
-              onClick={() => setIsMobileMenuOpen(true)}
-              className="lg:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-xl"
-              aria-label="Open navigation menu"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[#E2E8F0] bg-white px-4 md:px-8">
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen(true)}
+            className="-ml-2 grid size-10 shrink-0 place-items-center rounded-xl text-[#14214F] hover:bg-[#EFF6FF] lg:hidden"
+            aria-label="Open navigation menu"
+          >
+            <Menu className="size-5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsSidebarCollapsed((prev) => !prev)}
+            className="-ml-2 hidden size-10 shrink-0 cursor-pointer place-items-center rounded-xl text-[#64748B] transition-colors hover:bg-[#EFF6FF] hover:text-[#2563EB] lg:grid"
+            aria-label={isSidebarCollapsed ? 'Expand the menu' : 'Shrink the menu'}
+            title={isSidebarCollapsed ? 'Expand the menu' : 'Shrink the menu'}
+          >
+            <PanelLeft className="size-5" />
+          </button>
+
+          <p className="min-w-0 truncate text-sm font-semibold text-[#14214F]">
+            {activeGroup && activeGroup.items.length > 1 && (
+              <span className="hidden font-normal text-[#64748B] sm:inline">{activeGroup.label} / </span>
+            )}
+            {activeItem?.label}
+          </p>
+
+          <div className="ml-auto flex items-center gap-2.5">
+            {TABS_WITH_USER_SEARCH.includes(activeTab) && (
+              <form
+                role="search"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (searchQuery.trim()) setActiveTab('users')
+                }}
+                className="relative hidden w-64 md:block xl:w-80"
+              >
+                <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#64748B]" />
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  aria-label="Find a user by name or email"
+                  placeholder="Find a user by name or email"
+                  className="w-full rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] py-2 pl-9 pr-3 text-sm text-[#14214F] transition-colors placeholder:text-[#64748B] focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                />
+              </form>
+            )}
 
             <button
-              onClick={() => setIsSidebarCollapsed((prev) => !prev)}
-              className="hidden lg:flex p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-              title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            >
-              <Menu className="w-4 h-4" />
-            </button>
-
-            {/* Quick Search across platform */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (searchQuery.trim() && (activeTab === 'overview' || activeTab === 'analytics' || activeTab === 'settings' || activeTab === 'reports')) {
-                  setActiveTab('users')
-                }
-              }}
-              className="relative w-full hidden sm:block"
-            >
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Platform search (users, resumes, portfolios)..."
-                className="w-full pl-9 pr-4 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder:text-slate-400 text-slate-800"
-              />
-            </form>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            {/* Real-time sync indicator & Refresh */}
-            <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-[11px] font-mono text-slate-500">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span>Last updated: {lastUpdated.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
-            </div>
-
-            <button
+              type="button"
               onClick={loadStats}
               disabled={isStatsLoading}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
-              title="Refresh platform aggregates"
+              title="Load the latest numbers"
+              className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#E2E8F0] px-3 text-sm font-medium text-[#475569] transition-colors hover:border-[#9DBCF9] hover:text-[#2563EB]"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${isStatsLoading ? 'animate-spin' : ''}`} />
-              <span className="hidden md:inline">Sync Data</span>
+              <RefreshCw className={cn('size-4', isStatsLoading && 'animate-spin')} />
+              <span className="sr-only sm:not-sr-only">
+                Updated {lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+              </span>
             </button>
 
-            {/* Notifications Popover Toggle */}
-            <div className="relative">
-              <button
-                onClick={() => setShowNotifications((prev) => !prev)}
-                className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 transition-colors relative cursor-pointer"
-                title="Platform Alerts"
-              >
-                <Bell className="w-4 h-4" />
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500" />
-              </button>
-
-              {showNotifications && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 z-50 text-xs space-y-3 animate-scale-up">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                    <span className="font-bold text-slate-900">Security &amp; System Alerts</span>
-                    <span className="text-[10px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full font-medium">
-                      All Systems Normal
-                    </span>
-                  </div>
-                  <div className="space-y-2 text-slate-600 text-[11px]">
-                    <div className="p-2 rounded-lg bg-slate-50 border border-slate-100 flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-medium text-slate-800 block">Row Level Security Verified</span>
-                        <span className="text-slate-400">PostgreSQL security policies enforcing tenant isolation.</span>
-                      </div>
-                    </div>
-                    <div className="p-2 rounded-lg bg-slate-50 border border-slate-100 flex items-start gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
-                      <div>
-                        <span className="font-medium text-slate-800 block">Database Aggregation Live</span>
-                        <span className="text-slate-400">Zero mock statistics; all counters verified against Cloud Firestore.</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
+            <div className="flex items-center gap-2.5 border-l border-[#E2E8F0] pl-3">
+              <span className="grid size-9 place-items-center rounded-full bg-[#2563EB] text-sm font-bold text-white" title={user?.email || undefined}>
+                {initial}
+              </span>
+              <span className="hidden max-w-36 truncate text-sm font-semibold text-[#14214F] lg:block">{adminName}</span>
             </div>
-
-            {/* Admin Profile Pill */}
-            <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-              <div className="w-8 h-8 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shadow-xs">
-                {(profile?.display_name || user?.email || 'A').charAt(0).toUpperCase()}
-              </div>
-              <div className="hidden sm:block text-left">
-                <div className="font-semibold text-xs text-slate-900 leading-tight">
-                  {profile?.display_name || 'Admin'}
-                </div>
-                <div className="text-[10px] text-blue-600 font-medium">Administrator</div>
-              </div>
-            </div>
-
-            {/* Logout Button */}
-            <button
-              onClick={signOut}
-              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-all cursor-pointer"
-              title="Sign Out"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
           </div>
         </header>
 
         {/* View Content Container */}
-        <main className="stage-3d flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
+        <main className="stage-3d flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
           {activeTab === 'overview' && (
-            <AdminOverviewView
-              stats={stats}
-              isLoading={isStatsLoading}
-              onSelectTab={(tab) => {
-                setSelectedUserId(null)
-                setSelectedResumeId(null)
-                setSelectedPortfolioId(null)
-                setActiveTab(tab)
-              }}
-              onRefresh={loadStats}
-            />
+            <AdminOverviewView stats={stats} adminName={profile?.display_name || ''} onSelectTab={openTab} onRefresh={loadStats} />
           )}
 
           {activeTab === 'users' && (
@@ -438,6 +417,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
 
           {activeTab === 'portfolios' && (
             <AdminPortfoliosView
+              stats={stats}
               onOpenConfirmation={handleOpenConfirmation}
               initialPortfolioId={selectedPortfolioId}
               globalSearch={searchQuery}
@@ -448,7 +428,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
             />
           )}
 
-          {activeTab === 'payments' && <AdminPaymentsView />}
+          {activeTab === 'payments' && <AdminPaymentsView onOpenConfirmation={handleOpenConfirmation} />}
 
           {activeTab === 'coupons' && <AdminCouponsView />}
 
@@ -464,56 +444,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onExitToHome }) 
         </main>
       </div>
 
-      {/* Reusable Confirmation Modal */}
+      {/* Asks before anything is deleted or taken offline */}
       {confirmationModal.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fade-in">
-          <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6 animate-scale-up space-y-4">
-            <div className="flex items-center gap-3">
-              <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                  confirmationModal.confirmVariant === 'danger'
-                    ? 'bg-rose-50 text-rose-600'
-                    : confirmationModal.confirmVariant === 'warning'
-                    ? 'bg-amber-50 text-amber-600'
-                    : 'bg-blue-50 text-blue-600'
-                }`}
-              >
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div>
-                <h3 className="font-bold text-slate-900 text-sm leading-tight">
-                  {confirmationModal.title}
-                </h3>
-                <span className="text-xs text-slate-400">Security Confirmation Required</span>
-              </div>
-            </div>
-
-            <p className="text-xs text-slate-600 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-200">
-              {confirmationModal.message}
-            </p>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                onClick={handleCloseConfirmation}
-                className="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-medium text-xs hover:bg-slate-200 transition-all cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleConfirmAction}
-                className={`px-4 py-2 rounded-xl text-white font-medium text-xs shadow-sm transition-all cursor-pointer ${
-                  confirmationModal.confirmVariant === 'danger'
-                    ? 'bg-rose-600 hover:bg-rose-700 shadow-rose-500/20'
-                    : confirmationModal.confirmVariant === 'warning'
-                    ? 'bg-amber-600 hover:bg-amber-700 shadow-amber-500/20'
-                    : 'bg-blue-600 hover:bg-blue-700 shadow-blue-500/20'
-                }`}
-              >
-                {confirmationModal.confirmLabel}
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          title={confirmationModal.title}
+          confirmLabel={confirmationModal.confirmLabel}
+          danger={confirmationModal.confirmVariant === 'danger'}
+          isLoading={isConfirming}
+          onConfirm={handleConfirmAction}
+          onCancel={handleCloseConfirmation}
+        >
+          {confirmationModal.message}
+          {confirmError && (
+            <span role="alert" className="mt-3 block font-medium text-[#BE123C]">
+              {confirmError}
+            </span>
+          )}
+        </ConfirmDialog>
       )}
     </div>
   )

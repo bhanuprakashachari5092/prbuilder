@@ -5,9 +5,9 @@ import {
   Users,
   FileText,
   Globe,
-  CheckCircle2,
-  AlertCircle,
 } from 'lucide-react'
+import { Button } from '../../../components/ui/Button.tsx'
+import { PageHeader, TINTS, type Tint } from './AdminUI.tsx'
 import { adminService, type AdminOverviewStats } from '../../../services/adminService.ts'
 
 interface AdminReportsViewProps {
@@ -28,9 +28,9 @@ export const AdminReportsView: React.FC<AdminReportsViewProps> = ({ stats }) => 
       const res = await adminService.getUsers({ page: 1, pageSize: 500 })
       if (res.data?.items && res.data.items.length > 0) {
         adminService.exportUsersCsv(res.data.items)
-        setStatusMessage(`Successfully generated Users CSV (${res.data.items.length} records).`)
+        setStatusMessage(`Saved ${res.data.items.length} users.`)
       } else {
-        setStatusMessage('No user records currently exist in the database (0 records found).')
+        setStatusMessage('There are no users to save yet.')
       }
     } catch (err) {
       setStatusMessage(`Export failed: ${(err as Error).message}`)
@@ -46,9 +46,9 @@ export const AdminReportsView: React.FC<AdminReportsViewProps> = ({ stats }) => 
       const res = await adminService.getResumes({ page: 1, pageSize: 500 })
       if (res.data?.items && res.data.items.length > 0) {
         adminService.exportResumesCsv(res.data.items)
-        setStatusMessage(`Successfully generated Resumes Metadata CSV (${res.data.items.length} records).`)
+        setStatusMessage(`Saved ${res.data.items.length} resumes.`)
       } else {
-        setStatusMessage('No resume records currently exist in the database (0 records found).')
+        setStatusMessage('There are no resumes to save yet.')
       }
     } catch (err) {
       setStatusMessage(`Export failed: ${(err as Error).message}`)
@@ -64,9 +64,9 @@ export const AdminReportsView: React.FC<AdminReportsViewProps> = ({ stats }) => 
       const res = await adminService.getPortfolios({ page: 1, pageSize: 500 })
       if (res.data?.items && res.data.items.length > 0) {
         adminService.exportPortfoliosCsv(res.data.items)
-        setStatusMessage(`Successfully generated Portfolios Metadata CSV (${res.data.items.length} records).`)
+        setStatusMessage(`Saved ${res.data.items.length} portfolios.`)
       } else {
-        setStatusMessage('No portfolio records currently exist in the database (0 records found).')
+        setStatusMessage('There are no portfolios to save yet.')
       }
     } catch (err) {
       setStatusMessage(`Export failed: ${(err as Error).message}`)
@@ -83,192 +83,94 @@ export const AdminReportsView: React.FC<AdminReportsViewProps> = ({ stats }) => 
     setIsExportingSummary(true)
     try {
       adminService.exportSummaryReportCsv(stats)
-      setStatusMessage('Executive Platform Summary CSV generated successfully.')
+      setStatusMessage('Saved the summary.')
     } finally {
       setIsExportingSummary(false)
     }
   }
 
+  const files: Array<{
+    title: string
+    text: string
+    icon: React.ComponentType<{ className?: string }>
+    tint: Tint
+    onDownload: () => void
+    isBusy: boolean
+    disabled?: boolean
+  }> = [
+    {
+      title: 'Summary',
+      text: 'Users, resumes, portfolios and downloads in one short sheet.',
+      icon: FileSpreadsheet,
+      tint: 'navy',
+      onDownload: handleExportSummary,
+      isBusy: isExportingSummary,
+      disabled: !stats,
+    },
+    {
+      title: 'Users',
+      text: 'Name, email, join date and how much each person has made.',
+      icon: Users,
+      tint: 'blue',
+      onDownload: handleExportUsers,
+      isBusy: isExportingUsers,
+    },
+    {
+      title: 'Resumes',
+      text: 'Title, template, owner and dates. The resume text is not included.',
+      icon: FileText,
+      tint: 'amber',
+      onDownload: handleExportResumes,
+      isBusy: isExportingResumes,
+    },
+    {
+      title: 'Portfolios',
+      text: 'Title, link, theme, owner, and whether it is live.',
+      icon: Globe,
+      tint: 'teal',
+      onDownload: handleExportPortfolios,
+      isBusy: isExportingPortfolios,
+    },
+  ]
+
   return (
     <div className="space-y-6">
-      {/* View Header */}
-      <div>
-        <h2 className="text-xl font-bold text-slate-900 tracking-tight">
-          Executive Reports &amp; Verified Data Export
-        </h2>
-        <p className="text-sm text-slate-500 mt-0.5">
-          Generate production audit CSV exports directly from real PostgreSQL database records. All exports adhere to strict security and tenant privacy policies.
-        </p>
-      </div>
+      <PageHeader title="Downloads" subtitle="Save your site's data as CSV files that open in Excel or Google Sheets." />
 
       {statusMessage && (
-        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-3 animate-fade-in">
-          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-          <span>{statusMessage}</span>
-        </div>
+        <p role="status" className="rounded-2xl border border-[#CBD9F2] bg-[#EAF1FF] p-4 text-sm text-[#14214F]">
+          {statusMessage}
+        </p>
       )}
 
-      {/* Export Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Card 1: Executive Platform Summary */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-          <div className="space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <FileSpreadsheet className="w-5 h-5" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-base">
-              Executive Platform Summary Report
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Consolidated snapshot containing all primary platform metrics: total users, 7-day and 30-day registration deltas, active user windows, resume volume, portfolio publication ratios, and power-user segmentation.
-            </p>
-            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 text-[11px] text-slate-500 space-y-1">
-              <div className="flex justify-between">
-                <span>Format:</span>
-                <span className="font-mono font-medium text-slate-700">CSV (.csv)</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Included Fields:</span>
-                <span>Category, Metric Name, Current Value, Historical Delta</span>
+      <div className="grid gap-4 md:grid-cols-2">
+        {files.map(({ title, text, icon: Icon, tint, onDownload, isBusy, disabled }) => (
+          <div key={title} className="flex flex-col gap-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6">
+            <div className="flex items-start gap-4">
+              <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${TINTS[tint]}`}>
+                <Icon className="size-5" />
+              </span>
+              <div>
+                <h2 className="text-lg font-bold tracking-tight text-[#14214F]">{title}</h2>
+                <p className="mt-1 text-sm leading-relaxed text-[#475569]">{text}</p>
               </div>
             </div>
-          </div>
-
-          <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-xs text-slate-400">Timestamped export</span>
-            <button
-              onClick={handleExportSummary}
-              disabled={isExportingSummary || !stats}
-              className="px-4 py-2 rounded-xl bg-blue-600 text-white font-medium text-xs hover:bg-blue-700 active:scale-[0.99] transition-all flex items-center gap-2 shadow-sm shadow-blue-500/20 disabled:opacity-50 cursor-pointer"
+            <Button
+              variant="secondary"
+              className="mt-auto self-start"
+              onClick={onDownload}
+              disabled={isBusy || disabled}
+              leftIcon={<Download className="size-4" />}
             >
-              <Download className="w-4 h-4" />
-              {isExportingSummary ? 'Generating...' : 'Download Summary CSV'}
-            </button>
+              {isBusy ? 'Preparing…' : 'Download CSV'}
+            </Button>
           </div>
-        </div>
-
-        {/* Card 2: Registered Users Directory */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-          <div className="space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <Users className="w-5 h-5" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-base">
-              Registered Users Directory Export
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Export verified registered student profiles, roles, registration dates, creation counts, and last activity timestamps. Passwords, session tokens, and secrets are strictly excluded.
-            </p>
-            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 text-[11px] text-slate-500 space-y-1">
-              <div className="flex justify-between">
-                <span>Security Gate:</span>
-                <span className="text-emerald-700 font-medium">Zero Secret Leakage</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Fields:</span>
-                <span>User ID, Name, Email, Role, Assets, Timeline</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-xs text-slate-400">Up to 100 recent entries</span>
-            <button
-              onClick={handleExportUsers}
-              disabled={isExportingUsers}
-              className="px-4 py-2 rounded-xl bg-slate-900 text-white font-medium text-xs hover:bg-slate-800 active:scale-[0.99] transition-all flex items-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              {isExportingUsers ? 'Exporting...' : 'Export Users CSV'}
-            </button>
-          </div>
-        </div>
-
-        {/* Card 3: Resume Metadata Export */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-          <div className="space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <FileText className="w-5 h-5" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-base">
-              Resume Studio Metadata Export
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Comprehensive report of created resumes, associated student owners, selected ATS templates, section completeness counts, and creation timelines.
-            </p>
-            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 text-[11px] text-slate-500 space-y-1">
-              <div className="flex justify-between">
-                <span>Privacy:</span>
-                <span className="text-slate-600">Metadata Only (No private body text)</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Fields:</span>
-                <span>Resume ID, Title, Template, Owner, Section Count, Dates</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-xs text-slate-400">Metadata inventory</span>
-            <button
-              onClick={handleExportResumes}
-              disabled={isExportingResumes}
-              className="px-4 py-2 rounded-xl bg-slate-900 text-white font-medium text-xs hover:bg-slate-800 active:scale-[0.99] transition-all flex items-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              {isExportingResumes ? 'Exporting...' : 'Export Resumes CSV'}
-            </button>
-          </div>
-        </div>
-
-        {/* Card 4: Portfolio Studio Metadata Export */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-          <div className="space-y-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Globe className="w-5 h-5" />
-            </div>
-            <h3 className="font-bold text-slate-900 text-base">
-              Portfolio Studio Metadata Export
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Complete inventory of created portfolios, publication states (published live vs private draft), public subdomains, custom hostnames, theme choices, and project counts.
-            </p>
-            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 text-[11px] text-slate-500 space-y-1">
-              <div className="flex justify-between">
-                <span>Domains Included:</span>
-                <span className="text-emerald-700 font-medium">Subdomains &amp; Custom Domains</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Fields:</span>
-                <span>Portfolio ID, Title, Slug, Theme, Status, Projects, Timestamps</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-xs text-slate-400">Web asset inventory</span>
-            <button
-              onClick={handleExportPortfolios}
-              disabled={isExportingPortfolios}
-              className="px-4 py-2 rounded-xl bg-slate-900 text-white font-medium text-xs hover:bg-slate-800 active:scale-[0.99] transition-all flex items-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
-            >
-              <Download className="w-4 h-4" />
-              {isExportingPortfolios ? 'Exporting...' : 'Export Portfolios CSV'}
-            </button>
-          </div>
-        </div>
+        ))}
       </div>
 
-      {/* Compliance & Export Security Notice */}
-      <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200 text-blue-900 text-xs flex items-start gap-3">
-        <AlertCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-        <div className="space-y-1">
-          <span className="font-semibold block">Data Governance &amp; Security Guarantee</span>
-          <p className="text-blue-800 text-[11px] leading-relaxed">
-            All data exports are generated client-side from authenticated Cloud Firestore queries strictly constrained by Firestore Security Rules. Passwords, auth tokens, session cookies, and private credentials are never included in exported files.
-          </p>
-        </div>
-      </div>
+      <p className="text-sm text-[#64748B]">
+        Each file holds up to 500 rows. These files have people&rsquo;s names and emails, so keep them private.
+      </p>
     </div>
   )
 }
