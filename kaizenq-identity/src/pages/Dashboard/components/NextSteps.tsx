@@ -1,81 +1,60 @@
 import React from 'react'
-import { CheckCircle2, Circle, ArrowRight, ListChecks } from 'lucide-react'
-import { Button } from '../../../components/ui/Button.tsx'
-import type { DashboardTab, DemoChecklistItem } from '../types.ts'
+import { Check, ChevronRight } from 'lucide-react'
+import { cn } from '../../../lib/utils.ts'
+import type { DashboardTab } from '../types.ts'
+
+export interface NextStep {
+  title: string
+  done: boolean
+  tab: DashboardTab
+}
 
 export interface NextStepsProps {
-  checklist: DemoChecklistItem[]
+  steps: NextStep[]
   onSelectTab: (tab: DashboardTab) => void
 }
 
-export const NextSteps: React.FC<NextStepsProps> = ({ checklist, onSelectTab }) => {
-  const completedCount = checklist.filter((item) => item.completed).length
-  const totalCount = checklist.length
-
+export const NextSteps: React.FC<NextStepsProps> = ({ steps, onSelectTab }) => {
+  const done = steps.filter((s) => s.done).length
   return (
-    <div className="rounded-2xl bg-white border border-[#E2E8F0] p-6 shadow-sm space-y-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#E2E8F0]">
-        <div className="flex items-center gap-2">
-          <ListChecks className="w-4 h-4 text-[#2563EB]" />
-          <h3 className="text-sm font-semibold text-[#111827]">Actionable Next Steps</h3>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs font-mono text-[#2563EB]">
-          <span>{completedCount} of {totalCount} completed</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB]" />
-        </div>
+    <section className="rounded-2xl bg-white p-5 ring-1 ring-[#E2E8F0]">
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-base font-bold tracking-tight">Getting ready</h2>
+        <span className="text-sm text-[#475569]">
+          {done} of {steps.length} done
+        </span>
       </div>
-
-      {/* Checklist Items */}
-      <div className="space-y-3">
-        {checklist.map((item) => (
-          <div
-            key={item.id}
-            className={`p-3.5 rounded-xl border transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-              item.completed
-                ? 'bg-[#F8FAFC] border-[#E2E8F0] opacity-80'
-                : 'bg-white border-[#E2E8F0] hover:border-[#BFDBFE]'
-            }`}
-          >
-            <div className="flex items-start gap-3">
-              {item.completed ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-              ) : (
-                <Circle className="w-4 h-4 text-[#94A3B8] shrink-0 mt-0.5" />
-              )}
-
-              <div>
-                <h4
-                  className={`text-xs sm:text-sm font-semibold ${
-                    item.completed ? 'text-[#64748B] line-through' : 'text-[#111827]'
-                  }`}
-                >
-                  {item.title}
-                </h4>
-                <p className="text-xs text-[#64748B] mt-0.5 leading-relaxed">
-                  {item.description}
-                </p>
-              </div>
-            </div>
-
-            {!item.completed && item.actionLabel && item.targetTab && (
-              <div className="sm:self-center shrink-0">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => onSelectTab(item.targetTab!)}
-                  rightIcon={<ArrowRight className="w-3.5 h-3.5" />}
-                  className="text-xs border-[#BFDBFE] text-[#2563EB] hover:bg-[#EFF6FF] w-full sm:w-auto"
-                >
-                  {item.actionLabel}
-                </Button>
-              </div>
-            )}
-          </div>
+      <div className="mt-4 h-2 rounded-full bg-[#E8EEF8] overflow-hidden">
+        <div
+          className="h-full rounded-full bg-[#2563EB] origin-left transition-transform duration-500"
+          style={{ transform: `scaleX(${done / steps.length})` }}
+        />
+      </div>
+      <ul className="mt-4 -mx-3">
+        {steps.map((step) => (
+          <li key={step.title}>
+            <button
+              onClick={() => onSelectTab(step.tab)}
+              className="w-full min-h-10 px-3 flex items-center gap-3 rounded-xl text-left text-sm cursor-pointer hover:bg-[#F1F5FC] transition-colors"
+            >
+              <span
+                className={cn(
+                  'grid place-items-center w-6 h-6 shrink-0 rounded-full',
+                  step.done ? 'bg-emerald-700 text-white' : 'border-2 border-[#94A3B8]',
+                )}
+              >
+                {step.done && <Check className="w-3.5 h-3.5 stroke-3" />}
+              </span>
+              <span className={cn('flex-1', step.done ? 'text-[#64748B]' : 'font-medium')}>
+                {step.title}
+                {step.done && <span className="sr-only"> (done)</span>}
+              </span>
+              <ChevronRight className="w-5 h-5 shrink-0 text-[#94A3B8]" />
+            </button>
+          </li>
         ))}
-      </div>
-    </div>
+      </ul>
+    </section>
   )
 }
 

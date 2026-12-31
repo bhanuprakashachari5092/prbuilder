@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState, useEffect } from 'react'
 import type { ResumeData, ResumeTemplateId } from './types.ts'
-import { loadResumeDraft, saveResumeDraft, clearResumeDraft } from './storage.ts'
+import { completeResume, loadResumeDraft, resumeHasContent, saveResumeDraft } from './storage.ts'
 import { SAMPLE_RESUME_DATA, DEFAULT_EMPTY_RESUME } from './sampleData.ts'
 import { ResumeToolbar } from './components/ResumeToolbar.tsx'
 import { ResumeValidationBar } from './components/ResumeValidationBar.tsx'
@@ -12,29 +12,44 @@ import { CheckoutModal } from '../../components/payment/CheckoutModal.tsx'
 import { PremiumUpgradeModal } from '../../components/payment/PremiumUpgradeModal.tsx'
 import { useAuth } from '../../app/providers/AuthContext.tsx'
 import { useEntitlements } from '../../hooks/useEntitlements.ts'
-import { resumeService } from '../../services/resumeService.ts'
+import { useAccountDraft, type DraftSource } from '../../hooks/useAccountDraft.ts'
+import { resumeService, type ResumeRow } from '../../services/resumeService.ts'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
+import { DraftConflictDialog } from '../../components/auth/DraftConflictDialog.tsx'
+import { FlyingPapers } from '../../components/brand/FlyingPapers.tsx'
+import { useSteadyLoading } from '../../hooks/useSteadyLoading.ts'
 import { ResumePricingSection } from './components/ResumePricingSection.tsx'
-import { Cloud, HardDrive, AlertTriangle, X, CheckCircle2 } from 'lucide-react'
+import { X, CheckCircle2 } from 'lucide-react'
 
 export interface ResumeProps {
   onBack?: () => void
 }
 
-type SaveState = 'saving' | 'saved_cloud' | 'saved_local' | 'offline' | 'error'
+const RESUME_SOURCE: DraftSource<ResumeData, ResumeRow> = {
+  empty: DEFAULT_EMPTY_RESUME,
+  readLocal: () => {
+    const { data, exists } = loadResumeDraft()
+    return exists ? data : null
+  },
+  writeLocal: saveResumeDraft,
+  fetchCloud: resumeService.getUserResume,
+  saveCloud: resumeService.saveUserResume,
+  fromRow: (row) => (row.resume_data ? completeResume(row.resume_data as unknown as ResumeData) : null),
+  hasContent: resumeHasContent,
+}
 
 export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
   const { user, profile, isConfigured } = useAuth()
   const entitlements = useEntitlements()
   const { isTemplateUnlocked, refreshEntitlements } = entitlements
 
-  // Initial state loaded safely from localStorage or sample fallback
-  const [resumeData, setResumeData] = useState<ResumeData>(() => {
-    const loaded = loadResumeDraft()
-    return loaded.data
-  })
+  const draft = useAccountDraft(RESUME_SOURCE, isConfigured ? user?.id : undefined)
+  const isOpening = useSteadyLoading(draft.isLoading)
+  const { data: resumeData, change: handleDataChange, prefill } = draft
 
-  const [saveState, setSaveState] = useState<SaveState>('saved_local')
-  const [lastSavedText, setLastSavedText] = useState<string>('Saved to browser')
+  const [isPricingOpen, setIsPricingOpen] = useState(false)
+  const [isStyleOpen, setIsStyleOpen] = useState(false)
+  const [isSampleConfirmOpen, setIsSampleConfirmOpen] = useState(false)
   const [mobileView, setMobileView] = useState<'editor' | 'preview'>('editor')
   const [isPrintModalOpen, setIsPrintModalOpen] = useState<boolean>(false)
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState<boolean>(false)
@@ -90,10 +105,13 @@ export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
     ) {
       setActiveSection(step.id as AccordionSection)
       setMobileView('editor')
+      setIsPricingOpen(false)
     } else if (step.id === 'template') {
+      setIsPricingOpen(true)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } else if (step.id === 'customization') {
-      setMobileView('editor')
+      setIsPricingOpen(false)
+      setIsStyleOpen(true)
     } else if (step.id === 'export') {
       setMobileView('preview')
       setIsPrintModalOpen(true)
@@ -144,198 +162,21 @@ export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
     return { ...step, isCompleted }
   })
 
-  // Tracking pending updates and async request sequence to avoid stale overwrites
-  const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null)
-  const latestRequestIdRef = useRef<number>(0)
-  const pendingDataRef = useRef<ResumeData>(resumeData)
+  const accountName =
+    profile?.display_name?.trim() || user?.user_metadata?.full_name?.trim() || user?.user_metadata?.name?.trim() || ''
+  const accountEmail = user?.email?.trim() || ''
 
-  // Cloud sync check on mount
-  const checkCloudResume = useCallback(async (userId: string) => {
-    try {
-      const { data: cloudRec } = await resumeService.getUserResume(userId)
-      const local = loadResumeDraft()
-
-      if (cloudRec && cloudRec.resume_data) {
-        setResumeData(cloudRec.resume_data as unknown as ResumeData)
-        pendingDataRef.current = cloudRec.resume_data as unknown as ResumeData
-        setSaveState('saved_cloud')
-        const time = new Date(cloudRec.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        setLastSavedText(`Saved to cloud at ${time}`)
-      } else if (!local.isSample) {
-        // Automatically sync local draft to new cloud account
-        await resumeService.saveUserResume(userId, local.data)
-        setSaveState('saved_cloud')
-        setLastSavedText('Saved to cloud')
-      }
-    } catch (err) {
-      console.warn('Failed to fetch cloud resume:', err)
-      setSaveState('saved_local')
-      setLastSavedText('Saved to browser (offline)')
-    }
-  }, [])
-
+  // Start a new resume with the name and email we already know
   useEffect(() => {
-    if (user?.id && isConfigured) {
-      checkCloudResume(user.id)
-    }
-  }, [user?.id, isConfigured, checkCloudResume])
-
-  // Auto-populate empty or sample resume personalInfo from authenticated user profile or portfolio
-  useEffect(() => {
-    let candidateName =
-      profile?.display_name?.trim() ||
-      user?.user_metadata?.full_name?.trim() ||
-      user?.user_metadata?.name?.trim() ||
-      user?.user_metadata?.display_name?.trim()
-    if (!candidateName) {
-      try {
-        const portRaw = window.localStorage?.getItem('kaizenq_portfolio_draft_v1')
-        if (portRaw) {
-          const parsed = JSON.parse(portRaw)
-          if (parsed?.profile?.fullName?.trim()) {
-            const pName = parsed.profile.fullName.trim()
-            if (pName.toLowerCase() !== 'rahul varma' && pName.toLowerCase() !== 'rahul sharma') {
-              candidateName = pName
-            }
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-    const candidateEmail = user?.email?.trim()
-    if (!candidateName && !candidateEmail) return
-
-    setResumeData((prev) => {
-      let changed = false
-      const updatedPersonal = { ...prev.personalInfo }
-
-      const currentName = updatedPersonal.fullName?.trim()
-      const isSampleOrEmpty =
-        !currentName ||
-        currentName === '' ||
-        currentName.toLowerCase() === 'rahul sharma' ||
-        currentName.toLowerCase() === 'rahul varma' ||
-        currentName.toLowerCase() === 'your name'
-
-      if (isSampleOrEmpty && candidateName) {
-        updatedPersonal.fullName = candidateName
-        changed = true
-      }
-      if (
-        (!updatedPersonal.email ||
-          updatedPersonal.email.trim() === '' ||
-          updatedPersonal.email === 'rahul.sharma@example.edu') &&
-        candidateEmail
-      ) {
-        updatedPersonal.email = candidateEmail
-        changed = true
-      }
-
-      if (changed) {
-        const nextData = { ...prev, personalInfo: updatedPersonal }
-        pendingDataRef.current = nextData
-        saveResumeDraft(nextData)
-        return nextData
-      }
-      return prev
-    })
-  }, [profile?.display_name, user?.user_metadata?.full_name, user?.user_metadata?.name, user?.user_metadata?.display_name, user?.email])
-
-  // Resilient Cloud & Local Persistence with Sequence ID
-  const persistData = useCallback(
-    async (updated: ResumeData) => {
-      // 1. Instant local storage backup
-      saveResumeDraft(updated)
-
-      // 2. Network connectivity check
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setSaveState('offline')
-        setLastSavedText('Offline • Saved to local draft')
-        return
-      }
-
-      // 3. Increment request sequence
-      const currentRequestId = ++latestRequestIdRef.current
-
-      if (user?.id && isConfigured) {
-        try {
-          const { error } = await resumeService.saveUserResume(user.id, updated)
-
-          // Discard if a newer edit request has already been issued
-          if (currentRequestId !== latestRequestIdRef.current) {
-            return
-          }
-
-          if (error) throw error
-
-          setSaveState('saved_cloud')
-          const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          setLastSavedText(`Saved to cloud at ${now}`)
-        } catch {
-          if (currentRequestId === latestRequestIdRef.current) {
-            setSaveState('error')
-            setLastSavedText('Save failed • Retrying when connected')
-          }
-        }
-      } else {
-        setSaveState('saved_local')
-        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        setLastSavedText(`Saved to browser at ${now}`)
-      }
-    },
-    [user?.id, isConfigured],
-  )
-
-  // Reconnect listener to retry pending edits safely
-  useEffect(() => {
-    const handleOnline = () => {
-      if (user?.id && isConfigured) {
-        setSaveState('saving')
-        setLastSavedText('Reconnected • Syncing changes...')
-        persistData(pendingDataRef.current)
-      }
-    }
-
-    const handleOffline = () => {
-      setSaveState('offline')
-      setLastSavedText('Connection lost • Working offline')
-    }
-
-    window.addEventListener('online', handleOnline)
-    window.addEventListener('offline', handleOffline)
-
-    return () => {
-      window.removeEventListener('online', handleOnline)
-      window.removeEventListener('offline', handleOffline)
-    }
-  }, [user?.id, isConfigured, persistData])
-
-  // Auto-save debounce logic
-  const handleDataChange = (updated: ResumeData) => {
-    setResumeData(updated)
-    pendingDataRef.current = updated
-    setSaveState('saving')
-    setLastSavedText('Saving changes...')
-
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current)
-    }
-
-    autoSaveTimerRef.current = setTimeout(() => {
-      persistData(updated)
-    }, 1200)
-  }
-
-  // Explicit Save Draft button click
-  const handleManualSave = () => {
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current)
-    }
-    setSaveState('saving')
-    setLastSavedText('Saving changes...')
-    persistData(resumeData)
-  }
+    if (draft.isLoading) return
+    const { fullName, email } = resumeData.personalInfo
+    const name = fullName.trim() && fullName !== SAMPLE_RESUME_DATA.personalInfo.fullName ? fullName : accountName || fullName
+    const mail = email.trim() && email !== SAMPLE_RESUME_DATA.personalInfo.email ? email : accountEmail || email
+    if (name === fullName && mail === email) return
+    prefill({ ...resumeData, personalInfo: { ...resumeData.personalInfo, fullName: name, email: mail } })
+    // Only when the draft or the account details arrive, so a cleared field stays cleared while typing
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft.isLoading, accountName, accountEmail])
 
   // Template switch (preserves all data; gates Pro templates behind PremiumUpgradeModal)
   const handleChangeTemplate = (template: ResumeTemplateId) => {
@@ -360,41 +201,24 @@ export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
     })
   }
 
-  // Load Authentic Sample Demo Data (preserving signed-in user's profile name and email)
-  const handleLoadSample = () => {
-    const candidateName =
-      profile?.display_name?.trim() ||
-      user?.user_metadata?.full_name?.trim() ||
-      user?.user_metadata?.name?.trim() ||
-      user?.user_metadata?.display_name?.trim()
-    const candidateEmail = user?.email?.trim()
-
-    if (candidateName || candidateEmail) {
-      handleDataChange({
-        ...SAMPLE_RESUME_DATA,
-        personalInfo: {
-          ...SAMPLE_RESUME_DATA.personalInfo,
-          fullName: candidateName || SAMPLE_RESUME_DATA.personalInfo.fullName,
-          email: candidateEmail || SAMPLE_RESUME_DATA.personalInfo.email,
-        },
-      })
-    } else {
-      handleDataChange(SAMPLE_RESUME_DATA)
-    }
+  const loadSample = () => {
+    setIsSampleConfirmOpen(false)
+    handleDataChange({
+      ...SAMPLE_RESUME_DATA,
+      personalInfo: {
+        ...SAMPLE_RESUME_DATA.personalInfo,
+        fullName: accountName || SAMPLE_RESUME_DATA.personalInfo.fullName,
+        email: accountEmail || SAMPLE_RESUME_DATA.personalInfo.email,
+      },
+    })
   }
 
-  // Confirmed Clear All
   const handleConfirmClearAll = () => {
-    clearResumeDraft()
-    setResumeData(DEFAULT_EMPTY_RESUME)
-    pendingDataRef.current = DEFAULT_EMPTY_RESUME
     setIsResetConfirmOpen(false)
-    setSaveState('saved_local')
-    setLastSavedText('Draft reset to blank')
-
-    if (user?.id && isConfigured) {
-      resumeService.saveUserResume(user.id, DEFAULT_EMPTY_RESUME).catch(console.warn)
-    }
+    handleDataChange({
+      ...DEFAULT_EMPTY_RESUME,
+      personalInfo: { ...DEFAULT_EMPTY_RESUME.personalInfo, fullName: accountName, email: accountEmail },
+    })
   }
 
   // PDF Print trigger with sanitized candidate title
@@ -416,30 +240,31 @@ export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
     }, 120)
   }
 
-  // Clean up timer on unmount
-  useEffect(() => {
-    return () => {
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current)
-      }
-    }
-  }, [])
-
-  const isSaved = saveState === 'saved_cloud' || saveState === 'saved_local'
+  if (isOpening) {
+    return (
+      <div className="min-h-screen grid place-items-center bg-[#DCE9FF]" role="status">
+        <div className="w-full">
+          <FlyingPapers />
+          <p className="mt-6 text-center text-base font-medium text-[#334155]">Opening your resume...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-[#F7F9FC] text-[#111827] flex flex-col resume-workspace-container">
-      {/* 1. Header Toolbar */}
+      {/* Header Toolbar */}
       <ResumeToolbar
         data={resumeData}
         onChangeTitle={handleChangeTitle}
         onChangeTemplate={handleChangeTemplate}
         isTemplateUnlocked={isTemplateUnlocked}
-        onSaveDraft={handleManualSave}
-        isSaved={isSaved}
-        lastSavedText={lastSavedText}
-        onOpenPrintModal={() => setIsPrintModalOpen(true)}
-        onLoadSample={handleLoadSample}
+        onSaveDraft={draft.saveNow}
+        saveState={draft.saveState}
+        saveText={draft.saveText}
+        isStyleOpen={isStyleOpen}
+        onStyleOpenChange={setIsStyleOpen}
+        onLoadSample={() => (resumeHasContent(resumeData) ? setIsSampleConfirmOpen(true) : loadSample())}
         onClearAll={() => setIsResetConfirmOpen(true)}
         onBack={onBack}
         mobileView={mobileView}
@@ -454,7 +279,7 @@ export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
 
       {/* Unlocked Entitlement Success Feedback Banner */}
       {unlockedSuccessMsg && (
-        <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-4 py-2.5 flex items-center justify-between text-xs font-semibold shadow-md animate-in slide-in-from-top-2 duration-200">
+        <div className="no-print bg-emerald-700 text-white px-4 py-2.5 flex items-center justify-between text-xs font-semibold shadow-md animate-in slide-in-from-top-2 duration-200">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-100" />
             <span>{unlockedSuccessMsg}</span>
@@ -469,18 +294,20 @@ export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
         </div>
       )}
 
-      {/* 2. Guided 10-Step Workflow Stepper Bar */}
+      {/* Guided 10-Step Workflow Stepper Bar */}
       <GuidedStepperBar
         steps={stepsWithCompletion}
         activeStepIndex={activeStepIndex}
         onStepClick={handleStepClick}
         onNext={handleNextStep}
         onPrev={handlePrevStep}
-        title="Resume Guided Builder"
       />
 
-      {/* 3. Top Pricing & Templates Section */}
+      {/* Top Pricing & Templates Section */}
       <ResumePricingSection
+        isExpanded={isPricingOpen}
+        onExpandedChange={setIsPricingOpen}
+        className="no-print"
         currentTemplate={resumeData.template}
         onSelectTemplate={handleChangeTemplate}
         entitlements={entitlements}
@@ -499,32 +326,15 @@ export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
         }}
       />
 
-      {/* 3. Split Workspace Layout */}
-      <main className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
+      {/* Split Workspace Layout */}
+      <main className="flex-1 flex flex-col lg:flex-row lg:items-start">
         {/* Left Column: Form Editor */}
         <div
-          className={`resume-editor-panel w-full lg:w-[48%] xl:w-[45%] flex flex-col border-r border-[#E2E8F0] bg-white overflow-y-auto no-print ${
+          className={`resume-editor-panel w-full lg:w-[48%] xl:w-[45%] flex flex-col border-r border-[#E2E8F0] bg-white no-print ${
             mobileView === 'preview' ? 'hidden lg:flex' : 'flex'
           }`}
         >
-          <div className="p-4 sm:p-6 space-y-4">
-            {/* Storage status disclosure */}
-            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#64748B]">
-              {user && isConfigured ? (
-                <Cloud className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
-              ) : (
-                <HardDrive className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
-              )}
-              <div>
-                <span className="font-semibold text-[#111827]">
-                  {user && isConfigured ? 'Private Cloud Sync:' : 'Client-Side Draft Storage:'}
-                </span>{' '}
-                {user && isConfigured
-                  ? 'Your resume is securely stored in your private Supabase database and never exposed publicly.'
-                  : 'Your resume draft is saved locally in this browser. Sign in to enable secure cloud backups.'}
-              </div>
-            </div>
-
+          <div>
             {/* Field Validation & ATS Completeness Progress */}
             <ResumeValidationBar data={resumeData} />
 
@@ -544,7 +354,7 @@ export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
 
         {/* Right Column: Live A4 Preview */}
         <div
-          className={`resume-preview-panel w-full lg:w-[52%] xl:w-[55%] flex-1 bg-[#F1F5F9] overflow-hidden flex flex-col ${
+          className={`resume-preview-panel w-full lg:w-[52%] xl:w-[55%] bg-[#F1F5F9] flex flex-col lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] ${
             mobileView === 'editor' ? 'hidden lg:flex' : 'flex'
           }`}
         >
@@ -552,58 +362,47 @@ export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
         </div>
       </main>
 
-      {/* 3. Export PDF Guidance Modal */}
+      {/* Export PDF Guidance Modal */}
       <PdfInstructionsModal
         isOpen={isPrintModalOpen}
         onClose={() => setIsPrintModalOpen(false)}
         onConfirmPrint={handleConfirmPrint}
       />
 
-      {/* 4. Destructive Reset Confirmation Modal */}
       {isResetConfirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md bg-white border border-[#E2E8F0] rounded-2xl shadow-2xl p-6 space-y-4 text-[#111827]">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <span className="p-2.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200">
-                  <AlertTriangle className="w-5 h-5" />
-                </span>
-                <h3 className="text-base font-bold text-[#111827]">Reset Resume Draft?</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsResetConfirmOpen(false)}
-                className="text-[#64748B] hover:text-[#111827]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-[#64748B] leading-relaxed">
-              Are you sure you want to clear your current resume? All entered experience, education, skills, and summary sections will be erased back to a blank template. This action cannot be undone.
-            </p>
-
-            <div className="pt-2 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setIsResetConfirmOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-[#64748B] hover:text-[#111827] hover:bg-[#F8FAFC] transition-colors"
-              >
-                Keep Current Draft
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmClearAll}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition-colors shadow-sm"
-              >
-                Confirm & Reset
-              </button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog
+          title="Clear this resume?"
+          confirmLabel="Clear resume"
+          danger
+          onConfirm={handleConfirmClearAll}
+          onCancel={() => setIsResetConfirmOpen(false)}
+        >
+          Everything you entered will be removed, here and in your account. This cannot be undone.
+        </ConfirmDialog>
       )}
 
-      {/* 5. Premium Upgrade Modal (Comparison, Benefits & Server Price) */}
+      {isSampleConfirmOpen && (
+        <ConfirmDialog
+          title="Replace your resume with the sample?"
+          confirmLabel="Load sample"
+          danger
+          onConfirm={loadSample}
+          onCancel={() => setIsSampleConfirmOpen(false)}
+        >
+          The sample takes the place of what you have written. This cannot be undone.
+        </ConfirmDialog>
+      )}
+
+      {draft.conflict && (
+        <DraftConflictDialog
+          kind="resume"
+          localTime={draft.conflict.localTime}
+          accountTime={draft.conflict.row.updated_at}
+          onChoose={draft.resolveConflict}
+        />
+      )}
+
+      {/* Premium Upgrade Modal (Comparison, Benefits & Server Price) */}
       <PremiumUpgradeModal
         isOpen={upgradeModal.isOpen}
         itemType="resume_template"
@@ -631,7 +430,7 @@ export const Resume: React.FC<ResumeProps> = ({ onBack }) => {
         }}
       />
 
-      {/* 6. UPI Checkout Modal for Pro Resume Templates */}
+      {/* UPI Checkout Modal for Pro Resume Templates */}
       <CheckoutModal
         isOpen={checkoutModal.isOpen}
         productId={checkoutModal.productId}

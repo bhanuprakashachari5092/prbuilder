@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import { FlyingPapers } from '../../../../components/brand/FlyingPapers.tsx'
 import { Lock, Home, Sparkles } from 'lucide-react'
 import { loadPortfolioDraft } from '../../storage.ts'
 import type { PortfolioData, PortfolioThemeId } from '../../types.ts'
@@ -146,8 +147,8 @@ export const PublicPortfolioPage: React.FC<PublicPortfolioPageProps> = ({
   if (loading) {
     return (
       <div className="min-h-screen bg-[#F7F9FC] text-[#111827] flex flex-col items-center justify-center p-6 space-y-4">
-        <div className="w-12 h-12 rounded-full border-2 border-[#E2E8F0] border-t-[#2563EB] animate-spin" />
-        <p className="text-sm font-mono text-[#64748B]">Loading verified public portfolio...</p>
+        <FlyingPapers />
+        <p className="text-base font-medium text-[#475569]">Opening portfolio...</p>
       </div>
     )
   }

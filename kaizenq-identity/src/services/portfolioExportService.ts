@@ -9,7 +9,7 @@
 
 import JSZip from 'jszip'
 import type { PortfolioData, PortfolioThemeId } from '../pages/Portfolio/types.ts'
-import { escapeHtml, sanitizeUrl, sanitizeFilename, downloadBlob } from '../lib/downloadUtils.ts'
+import { escapeHtml, sanitizeImageUrl, sanitizeUrl, sanitizeFilename, downloadBlob } from '../lib/downloadUtils.ts'
 
 /**
  * Checks whether the portfolio has sufficient content to generate a meaningful website.
@@ -68,7 +68,7 @@ export function generateExportHtml(data: PortfolioData): string {
   const currentYear = new Date().getFullYear()
 
   // Validate and sanitize URLs
-  const safePhotoUrl = sanitizeUrl(profile.photoUrl)
+  const safePhotoUrl = sanitizeImageUrl(profile.photoUrl)
   const safeGithubUrl = sanitizeUrl(profile.githubUrl)
   const safeLinkedinUrl = sanitizeUrl(profile.linkedinUrl)
   const safeTwitterUrl = sanitizeUrl(profile.twitterUrl)
@@ -319,7 +319,7 @@ export function generateExportHtml(data: PortfolioData): string {
             .map((proj) => {
               const projLive = sanitizeUrl(proj.liveUrl)
               const projGh = sanitizeUrl(proj.githubUrl)
-              const projImg = sanitizeUrl(proj.imageUrl)
+              const projImg = sanitizeImageUrl(proj.imageUrl)
 
               return `
           <article class="card project-card">

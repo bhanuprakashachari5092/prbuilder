@@ -1,175 +1,127 @@
-import React, { useState } from 'react'
-import { X, Plus, Sparkles } from 'lucide-react'
+import React, { useEffect, useRef, useState } from 'react'
 import { Button } from '../../../components/ui/Button.tsx'
-
-export interface ProjectFormData {
-  title: string
-  tagline: string
-  tags: string
-  liveUrl: string
-  githubUrl: string
-  metrics: string
-}
+import type { PortfolioProject } from '../../Portfolio/types.ts'
+import { formatExternalUrl } from '../../Portfolio/validation.ts'
+import { Field } from './Field.tsx'
 
 export interface AddProjectModalProps {
-  isOpen: boolean
+  /** The project to edit, or null for a new one. */
+  project: PortfolioProject | null
+  onSave: (project: PortfolioProject) => Promise<boolean>
   onClose: () => void
-  onAddProject: (project: ProjectFormData) => void
 }
 
-export const AddProjectModal: React.FC<AddProjectModalProps> = ({
-  isOpen,
-  onClose,
-  onAddProject,
-}) => {
-  const [formData, setFormData] = useState<ProjectFormData>({
-    title: '',
-    tagline: '',
-    tags: '',
-    liveUrl: '',
-    githubUrl: '',
-    metrics: '',
-  })
+function linkError(link: string): string | undefined {
+  if (!link) return undefined
+  const isSite = URL.canParse(link) && /^[^.]+(\.[^.]+)+$/.test(new URL(link).hostname)
+  return isSite ? undefined : 'This link does not look right'
+}
 
-  if (!isOpen) return null
+/** Render it only while it is open, so every opening starts from the right project. */
+export const AddProjectModal: React.FC<AddProjectModalProps> = ({ project, onSave, onClose }) => {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [title, setTitle] = useState(project?.title ?? '')
+  const [description, setDescription] = useState(project?.description ?? '')
+  const [technologies, setTechnologies] = useState(project?.technologies.join(', ') ?? '')
+  const [liveUrl, setLiveUrl] = useState(project?.liveUrl ?? '')
+  const [githubUrl, setGithubUrl] = useState(project?.githubUrl ?? '')
+  const [status, setStatus] = useState<'idle' | 'invalid' | 'saving' | 'failed'>('idle')
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (!ref.current?.open) ref.current?.showModal()
+  }, [])
+
+  const live = liveUrl.trim() && formatExternalUrl(liveUrl)
+  const github = githubUrl.trim() && formatExternalUrl(githubUrl)
+  const errors = {
+    title: title.trim() ? undefined : 'Give the project a name',
+    live: linkError(live),
+    github: linkError(github),
+  }
+  const shown: Partial<typeof errors> = status === 'invalid' ? errors : {}
+
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!formData.title.trim()) return
-
-    onAddProject(formData)
-    onClose()
+    if (errors.title || errors.live || errors.github) {
+      setStatus('invalid')
+      return
+    }
+    setStatus('saving')
+    const saved = await onSave({
+      ...project,
+      id: project?.id ?? `proj_${Date.now()}`,
+      title: title.trim(),
+      description: description.trim(),
+      technologies: technologies.split(',').map((t) => t.trim()).filter(Boolean),
+      liveUrl: live,
+      githubUrl: github,
+    })
+    if (saved) onClose()
+    else setStatus('failed')
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-2xl bg-white border border-[#E2E8F0] shadow-2xl p-6 sm:p-7 relative text-[#111827]">
-        {/* Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-[#E2E8F0]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#2563EB] flex items-center justify-center border border-[#BFDBFE]">
-              <Plus className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-[#111827]">Add Project to Showcase</h3>
-              <p className="text-xs text-[#64748B]">
-                Attach a repository or live project to your profile
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#111827] hover:bg-[#F1F5F9] transition-colors cursor-pointer"
-            aria-label="Close modal"
-          >
-            <X className="w-5 h-5" />
-          </button>
+    <dialog
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+      aria-labelledby="project-title"
+      className="m-auto w-[calc(100%-2rem)] max-w-xl max-h-[calc(100dvh-2rem)] rounded-2xl bg-white p-5 text-[#111827] shadow-2xl backdrop:bg-[#0B1433]/50"
+    >
+      <form onSubmit={submit} noValidate className="space-y-5">
+        <h2 id="project-title" className="text-lg font-bold tracking-tight">
+          {project ? 'Edit project' : 'Add a project'}
+        </h2>
+        <Field label="Project name" value={title} onChange={setTitle} error={shown.title} maxLength={120} />
+        <Field
+          label="What does it do?"
+          value={description}
+          onChange={setDescription}
+          rows={4}
+          hint="Say who it helps and what you built."
+        />
+        <Field
+          label="Built with"
+          value={technologies}
+          onChange={setTechnologies}
+          placeholder="React, Python, MySQL"
+          hint="Separate with commas."
+        />
+        <div className="grid sm:grid-cols-2 gap-5">
+          <Field
+            label="Live link (optional)"
+            value={liveUrl}
+            onChange={setLiveUrl}
+            inputMode="url"
+            placeholder="myproject.com"
+            error={shown.live}
+          />
+          <Field
+            label="Code link (optional)"
+            value={githubUrl}
+            onChange={setGithubUrl}
+            inputMode="url"
+            placeholder="github.com/you/project"
+            error={shown.github}
+          />
         </div>
-
-        {/* Form */}
-        <form onSubmit={handleSubmit} className="space-y-4 my-5">
-          <div>
-            <label className="block text-xs font-medium text-[#64748B] mb-1">
-              Project Title *
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. Distributed Task Orchestrator"
-              value={formData.title}
-              onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB] focus:bg-white"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[#64748B] mb-1">
-              One-line Tagline / Architecture Impact *
-            </label>
-            <input
-              type="text"
-              required
-              placeholder="e.g. High-throughput distributed scheduling with sub-5ms latency"
-              value={formData.tagline}
-              onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm text-[#111827] focus:outline-none focus:border-[#2563EB] focus:bg-white"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[#64748B] mb-1">
-                Tech Stack Tags (Comma separated)
-              </label>
-              <input
-                type="text"
-                placeholder="Python, FastAPI, Redis"
-                value={formData.tags}
-                onChange={(e) => setFormData({ ...formData, tags: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#64748B] mb-1">
-                Key Performance Metric
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. 5,000 req/sec"
-                value={formData.metrics}
-                onChange={(e) => setFormData({ ...formData, metrics: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-medium text-[#64748B] mb-1">
-                GitHub Repository URL
-              </label>
-              <input
-                type="url"
-                placeholder="https://github.com/..."
-                value={formData.githubUrl}
-                onChange={(e) => setFormData({ ...formData, githubUrl: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#64748B] mb-1">
-                Production Live Demo URL
-              </label>
-              <input
-                type="url"
-                placeholder="https://..."
-                value={formData.liveUrl}
-                onChange={(e) => setFormData({ ...formData, liveUrl: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#111827] focus:outline-none focus:border-[#2563EB] focus:bg-white"
-              />
-            </div>
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#EFF6FF] border border-[#BFDBFE] flex items-center gap-2 text-xs text-[#2563EB]">
-            <Sparkles className="w-4 h-4 shrink-0" />
-            <span>Projects appear directly on your published portfolio and ATS resume</span>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="pt-3 border-t border-[#E2E8F0] flex items-center justify-end gap-3">
-            <Button variant="ghost" size="sm" onClick={onClose} type="button">
-              Cancel
-            </Button>
-            <Button variant="glow" size="sm" type="submit">
-              Save Project
-            </Button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {status === 'failed' && (
+          <p role="alert" className="text-sm text-[#BE123C]">
+            Could not save to your account. Check your internet connection, then try again.
+          </p>
+        )}
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-3 pt-2">
+          <Button variant="secondary" type="button" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" isLoading={status === 'saving'}>
+            Save project
+          </Button>
+        </div>
+      </form>
+    </dialog>
   )
 }
 

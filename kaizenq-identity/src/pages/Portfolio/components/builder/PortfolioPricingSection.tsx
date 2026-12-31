@@ -22,6 +22,8 @@ export interface PortfolioPricingSectionProps {
   currentTheme: PortfolioThemeId
   onSelectTheme: (theme: PortfolioThemeId) => void
   entitlements: EntitlementsState
+  isExpanded: boolean
+  onExpandedChange: (open: boolean) => void
   onProceedToCheckout: (
     productId: string,
     amountPaise: number,
@@ -125,12 +127,13 @@ export const PortfolioPricingSection: React.FC<PortfolioPricingSectionProps> = (
   currentTheme,
   onSelectTheme,
   entitlements,
+  isExpanded,
+  onExpandedChange,
   onProceedToCheckout,
   onNavigateToDomainManager,
   className = '',
 }) => {
   const catalog = usePricingCatalog()
-  const [isExpanded, setIsExpanded] = useState<boolean>(true)
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([])
   const [previewTheme, setPreviewTheme] = useState<ThemeMetadata | null>(null)
 
@@ -151,6 +154,8 @@ export const PortfolioPricingSection: React.FC<PortfolioPricingSectionProps> = (
 
   const currentThemeName =
     PORTFOLIO_THEMES.find((t) => t.id === currentTheme)?.name || 'Portfolio Theme'
+
+  if (!isExpanded) return null
 
   return (
     <div
@@ -207,7 +212,7 @@ export const PortfolioPricingSection: React.FC<PortfolioPricingSectionProps> = (
 
           <button
             type="button"
-            onClick={() => setIsExpanded(!isExpanded)}
+            onClick={() => onExpandedChange(!isExpanded)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer shrink-0"
             title={isExpanded ? 'Collapse Package Builder' : 'Expand Package Builder'}
           >

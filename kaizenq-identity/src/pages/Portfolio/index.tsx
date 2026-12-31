@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react'
+import React, { useState } from 'react'
 import type { PortfolioData, PortfolioThemeId } from './types.ts'
-import { loadPortfolioDraft, savePortfolioDraft, clearPortfolioDraft } from './storage.ts'
+import { portfolioHasContent } from './storage.ts'
+import { usePortfolioDraft } from './usePortfolioDraft.ts'
 import { SAMPLE_PORTFOLIO_DATA, DEFAULT_EMPTY_PORTFOLIO } from './sampleData.ts'
 import { PortfolioToolbar } from './components/builder/PortfolioToolbar.tsx'
 import { PortfolioValidationBar } from './components/builder/PortfolioValidationBar.tsx'
@@ -8,42 +9,37 @@ import { PortfolioEditor, type PortfolioAccordionSection } from './components/bu
 import { PortfolioPreviewFrame } from './components/builder/PortfolioPreviewFrame.tsx'
 import { GuidedStepperBar, type StepItem } from '../../components/ui/GuidedStepperBar.tsx'
 import { ResumeImportModal } from './components/builder/ResumeImportModal.tsx'
-import { DraftMigrationModal } from '../../components/auth/DraftMigrationModal.tsx'
+import { DraftConflictDialog } from '../../components/auth/DraftConflictDialog.tsx'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog.tsx'
+import { FlyingPapers } from '../../components/brand/FlyingPapers.tsx'
+import { useSteadyLoading } from '../../hooks/useSteadyLoading.ts'
 import { PortfolioCompletionModal } from '../../components/portfolio/PortfolioCompletionModal.tsx'
 import { CheckoutModal } from '../../components/payment/CheckoutModal.tsx'
 import { PremiumUpgradeModal } from '../../components/payment/PremiumUpgradeModal.tsx'
 import { PortfolioPricingSection } from './components/builder/PortfolioPricingSection.tsx'
-import { useAuth } from '../../app/providers/AuthContext.tsx'
 import { useApp } from '../../app/providers/AppContext.ts'
 import { useEntitlements } from '../../hooks/useEntitlements.ts'
-import { portfolioService, type PortfolioRow } from '../../services/portfolioService.ts'
-import { Cloud, HardDrive, AlertTriangle, X, CheckCircle2 } from 'lucide-react'
+import { X, CheckCircle2 } from 'lucide-react'
 
 export interface PortfolioProps {
   onBack?: () => void
   onViewPublic?: () => void
 }
 
-type SaveState = 'saving' | 'saved_cloud' | 'saved_local' | 'offline' | 'error'
-
 export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }) => {
-  const { user, isConfigured } = useAuth()
-  const { setIsAuthOpen, setAuthMode, setCurrentRoute } = useApp()
+  const { setCurrentRoute } = useApp()
   const entitlements = useEntitlements()
   const { isThemeUnlocked, refreshEntitlements } = entitlements
 
-  // Initialize portfolio state safely from localStorage
-  const [portfolioData, setPortfolioData] = useState<PortfolioData>(() => {
-    const loaded = loadPortfolioDraft()
-    return loaded.data
-  })
+  const draft = usePortfolioDraft()
+  const isOpening = useSteadyLoading(draft.isLoading)
+  const { data: portfolioData, row: cloudPortfolio, change: handleDataChange, accountName, accountEmail } = draft
 
-  const [cloudPortfolio, setCloudPortfolio] = useState<PortfolioRow | null>(null)
-  const [saveState, setSaveState] = useState<SaveState>('saved_local')
-  const [lastSavedText, setLastSavedText] = useState<string>('Saved to browser')
+  const [isPricingOpen, setIsPricingOpen] = useState(false)
+  const [isStyleOpen, setIsStyleOpen] = useState(false)
+  const [isSampleConfirmOpen, setIsSampleConfirmOpen] = useState(false)
   const [mobileView, setMobileView] = useState<'editor' | 'preview'>('editor')
   const [isImportModalOpen, setIsImportModalOpen] = useState<boolean>(false)
-  const [isMigrationModalOpen, setIsMigrationModalOpen] = useState<boolean>(false)
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState<boolean>(false)
   const [isCompletionModalOpen, setIsCompletionModalOpen] = useState<boolean>(false)
   const [unlockedSuccessMsg, setUnlockedSuccessMsg] = useState<string | null>(null)
@@ -86,6 +82,12 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
   const [activeStepIndex, setActiveStepIndex] = useState<number>(0)
   const [activeSection, setActiveSection] = useState<PortfolioAccordionSection>('profile')
 
+  // Publishing uses the saved copy, so save the last edits first
+  const openPublish = async () => {
+    await draft.flush()
+    setIsCompletionModalOpen(true)
+  }
+
   const handleStepClick = (index: number) => {
     setActiveStepIndex(index)
     const step = PORTFOLIO_STEPS[index]
@@ -98,14 +100,17 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
     ) {
       setActiveSection(step.id as PortfolioAccordionSection)
       setMobileView('editor')
+      setIsPricingOpen(false)
     } else if (step.id === 'theme') {
+      setIsPricingOpen(true)
       window.scrollTo({ top: 0, behavior: 'smooth' })
     } else if (step.id === 'customization') {
-      setMobileView('editor')
+      setIsPricingOpen(false)
+      setIsStyleOpen(true)
     } else if (step.id === 'preview') {
       setMobileView('preview')
     } else if (step.id === 'publish') {
-      setIsCompletionModalOpen(true)
+      openPublish()
     }
   }
 
@@ -155,176 +160,6 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
     return { ...step, isCompleted }
   })
 
-  // Tracking pending updates and async request sequence to avoid stale overwrites
-  const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null)
-  const latestRequestIdRef = useRef<number>(0)
-  const pendingDataRef = useRef<PortfolioData>(portfolioData)
-
-  // Cloud load & local migration detection
-  const checkCloudData = useCallback(async (userId: string) => {
-    try {
-      const { data: cloudRec } = await portfolioService.getUserPortfolio(userId)
-      const local = loadPortfolioDraft()
-
-      if (cloudRec && cloudRec.portfolio_data) {
-        setCloudPortfolio(cloudRec)
-        // If local draft is custom (not sample) and differs, offer choice
-        if (!local.isSample && JSON.stringify(local.data) !== JSON.stringify(cloudRec.portfolio_data)) {
-          setIsMigrationModalOpen(true)
-        } else {
-          // Cloud record is the source of truth
-          const cData = cloudRec.portfolio_data as unknown as PortfolioData
-          setPortfolioData(cData)
-          pendingDataRef.current = cData
-          setSaveState('saved_cloud')
-          const time = new Date(cloudRec.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          setLastSavedText(`Saved to cloud at ${time}`)
-        }
-      } else if (!local.isSample) {
-        // No cloud record, but user has a real local draft
-        setIsMigrationModalOpen(true)
-      }
-    } catch (err) {
-      console.warn('Failed to fetch cloud portfolio:', err)
-      setSaveState('saved_local')
-      setLastSavedText('Saved to browser (offline)')
-    }
-  }, [])
-
-  useEffect(() => {
-    if (user?.id && isConfigured) {
-      checkCloudData(user.id)
-    }
-  }, [user?.id, isConfigured, checkCloudData])
-
-  // Save to Cloud and Local Backup with Sequence ID
-  const persistData = useCallback(
-    async (dataToSave: PortfolioData) => {
-      // 1. Instant local storage backup
-      savePortfolioDraft(dataToSave)
-
-      // 2. Network connectivity check
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
-        setSaveState('offline')
-        setLastSavedText('Offline • Saved to local draft')
-        return
-      }
-
-      // 3. Increment request sequence
-      const currentRequestId = ++latestRequestIdRef.current
-
-      if (user?.id && isConfigured) {
-        try {
-          const { data: savedRow, error } = await portfolioService.saveUserPortfolio(
-            user.id,
-            dataToSave,
-            dataToSave.profile.slug,
-          )
-
-          // Discard stale response if a newer edit occurred
-          if (currentRequestId !== latestRequestIdRef.current) {
-            return
-          }
-
-          if (error) throw error
-
-          if (savedRow) {
-            setCloudPortfolio(savedRow)
-          }
-
-          setSaveState('saved_cloud')
-          const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-          setLastSavedText(`Saved to cloud at ${now}`)
-        } catch {
-          if (currentRequestId === latestRequestIdRef.current) {
-            setSaveState('error')
-            setLastSavedText('Save failed • Retrying when connected')
-          }
-        }
-      } else {
-        setSaveState('saved_local')
-        const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        setLastSavedText(`Saved to browser at ${now}`)
-      }
-    },
-    [user?.id, isConfigured],
-  )
-
-  // Reconnect listener to retry pending edits safely
-  useEffect(() => {
-    const handleOnline = () => {
-      if (user?.id && isConfigured) {
-        setSaveState('saving')
-        setLastSavedText('Reconnected • Syncing changes...')
-        persistData(pendingDataRef.current)
-      }
-    }
-
-    const handleOffline = () => {
-      setSaveState('offline')
-      setLastSavedText('Connection lost • Working offline')
-    }
-
-    window.addEventListener('online', handleOnline)
-    window.addEventListener('offline', handleOffline)
-
-    return () => {
-      window.removeEventListener('online', handleOnline)
-      window.removeEventListener('offline', handleOffline)
-    }
-  }, [user?.id, isConfigured, persistData])
-
-  // Auto-save debounce logic
-  const handleDataChange = (updated: PortfolioData) => {
-    setPortfolioData(updated)
-    pendingDataRef.current = updated
-    setSaveState('saving')
-    setLastSavedText('Saving changes...')
-
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current)
-    }
-
-    autoSaveTimerRef.current = setTimeout(() => {
-      persistData(updated)
-    }, 1200)
-  }
-
-  // Explicit Save Draft button click
-  const handleManualSave = async () => {
-    if (autoSaveTimerRef.current) {
-      clearTimeout(autoSaveTimerRef.current)
-    }
-    setSaveState('saving')
-    setLastSavedText('Saving changes...')
-    await persistData(portfolioData)
-    setIsCompletionModalOpen(true)
-  }
-
-  // Handle migration modal decisions
-  const handleImportToCloud = async () => {
-    if (user?.id) {
-      const local = loadPortfolioDraft()
-      const { data: savedRow } = await portfolioService.saveUserPortfolio(user.id, local.data, local.data.profile.slug)
-      if (savedRow) setCloudPortfolio(savedRow)
-      setPortfolioData(local.data)
-      pendingDataRef.current = local.data
-      setSaveState('saved_cloud')
-      setLastSavedText('Local draft synced to cloud')
-    }
-  }
-
-  const handleKeepCloud = async () => {
-    if (cloudPortfolio?.portfolio_data) {
-      const cloudData = cloudPortfolio.portfolio_data as unknown as PortfolioData
-      setPortfolioData(cloudData)
-      pendingDataRef.current = cloudData
-      savePortfolioDraft(cloudData)
-      setSaveState('saved_cloud')
-      setLastSavedText('Synced with cloud version')
-    }
-  }
-
   // Theme switch (preserves all data; gates Pro themes behind PremiumUpgradeModal)
   const handleChangeTheme = (theme: PortfolioThemeId) => {
     if (!isThemeUnlocked(theme)) {
@@ -351,23 +186,30 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
     })
   }
 
-  // Load sample demo data
-  const handleLoadSample = () => {
-    handleDataChange(SAMPLE_PORTFOLIO_DATA)
+  const loadSample = () => {
+    setIsSampleConfirmOpen(false)
+    handleDataChange({
+      ...SAMPLE_PORTFOLIO_DATA,
+      profile: {
+        ...SAMPLE_PORTFOLIO_DATA.profile,
+        fullName: accountName || SAMPLE_PORTFOLIO_DATA.profile.fullName,
+        email: accountEmail || SAMPLE_PORTFOLIO_DATA.profile.email,
+        slug: portfolioData.profile.slug,
+      },
+    })
   }
 
-  // Confirmed Clear all data
   const handleConfirmClearAll = () => {
-    clearPortfolioDraft()
-    setPortfolioData(DEFAULT_EMPTY_PORTFOLIO)
-    pendingDataRef.current = DEFAULT_EMPTY_PORTFOLIO
     setIsResetConfirmOpen(false)
-    setSaveState('saved_local')
-    setLastSavedText('Draft reset to blank')
-
-    if (user?.id && isConfigured) {
-      portfolioService.saveUserPortfolio(user.id, DEFAULT_EMPTY_PORTFOLIO, DEFAULT_EMPTY_PORTFOLIO.profile.slug).catch(console.warn)
-    }
+    handleDataChange({
+      ...DEFAULT_EMPTY_PORTFOLIO,
+      profile: {
+        ...DEFAULT_EMPTY_PORTFOLIO.profile,
+        fullName: accountName,
+        email: accountEmail,
+        slug: portfolioData.profile.slug,
+      },
+    })
   }
 
   // Confirm import from ATS resume
@@ -375,33 +217,38 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
     handleDataChange(imported)
   }
 
-  // Clean up auto-save timer on unmount
-  useEffect(() => {
-    return () => {
-      if (autoSaveTimerRef.current) {
-        clearTimeout(autoSaveTimerRef.current)
-      }
-    }
-  }, [])
+  const isPublished = cloudPortfolio?.publication_status === 'published'
 
-  const isSaved = saveState === 'saved_cloud' || saveState === 'saved_local'
+  if (isOpening) {
+    return (
+      <div className="min-h-screen grid place-items-center bg-[#DCE9FF]" role="status">
+        <div className="w-full">
+          <FlyingPapers />
+          <p className="mt-6 text-center text-base font-medium text-[#334155]">Opening your portfolio...</p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-[#F7F9FC] text-[#111827] flex flex-col">
-      {/* 1. Header Toolbar */}
+      {/* Header Toolbar */}
       <PortfolioToolbar
         data={portfolioData}
         onChangeSlug={handleChangeSlug}
         onChangeTheme={handleChangeTheme}
         isThemeUnlocked={isThemeUnlocked}
-        onSaveDraft={handleManualSave}
-        isSaved={isSaved}
-        lastSavedText={lastSavedText}
-        onLoadSample={handleLoadSample}
+        onSaveDraft={draft.saveNow}
+        saveState={draft.saveState}
+        saveText={draft.saveText}
+        publishedSlug={isPublished ? cloudPortfolio?.slug : null}
+        isStyleOpen={isStyleOpen}
+        onStyleOpenChange={setIsStyleOpen}
+        onLoadSample={() => (portfolioHasContent(portfolioData) ? setIsSampleConfirmOpen(true) : loadSample())}
         onClearAll={() => setIsResetConfirmOpen(true)}
         onOpenImportModal={() => setIsImportModalOpen(true)}
         onViewPublic={() => onViewPublic?.()}
-        onOpenCompletionModal={() => setIsCompletionModalOpen(true)}
+        onOpenCompletionModal={openPublish}
         onBack={onBack}
         mobileView={mobileView}
         onToggleMobileView={setMobileView}
@@ -415,7 +262,7 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
 
       {/* Unlocked Entitlement Success Feedback Banner */}
       {unlockedSuccessMsg && (
-        <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-4 py-2.5 flex items-center justify-between text-xs font-semibold shadow-md animate-in slide-in-from-top-2 duration-200">
+        <div className="bg-emerald-700 text-white px-4 py-2.5 flex items-center justify-between text-xs font-semibold shadow-md animate-in slide-in-from-top-2 duration-200">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-100" />
             <span>{unlockedSuccessMsg}</span>
@@ -430,18 +277,19 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
         </div>
       )}
 
-      {/* 2. Guided 10-Step Workflow Stepper Bar */}
+      {/* Guided 10-Step Workflow Stepper Bar */}
       <GuidedStepperBar
         steps={stepsWithCompletion}
         activeStepIndex={activeStepIndex}
         onStepClick={handleStepClick}
         onNext={handleNextStep}
         onPrev={handlePrevStep}
-        title="Portfolio Guided Builder"
       />
 
-      {/* 3. Top Pricing & Themes Section */}
+      {/* Top Pricing & Themes Section */}
       <PortfolioPricingSection
+        isExpanded={isPricingOpen}
+        onExpandedChange={setIsPricingOpen}
         currentTheme={portfolioData.theme}
         onSelectTheme={handleChangeTheme}
         entitlements={entitlements}
@@ -463,32 +311,15 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
         }}
       />
 
-      {/* 3. Responsive Split Workspace */}
-      <main className="flex-1 flex flex-col lg:flex-row overflow-hidden min-h-0">
+      {/* Responsive Split Workspace */}
+      <main className="flex-1 flex flex-col lg:flex-row lg:items-start">
         {/* Left Column: Form Editor */}
         <div
-          className={`w-full lg:w-[48%] xl:w-[45%] flex flex-col border-r border-[#E2E8F0] bg-white overflow-y-auto ${
+          className={`w-full lg:w-[48%] xl:w-[45%] flex flex-col border-r border-[#E2E8F0] bg-white ${
             mobileView === 'preview' ? 'hidden lg:flex' : 'flex'
           }`}
         >
-          <div className="p-4 sm:p-6 space-y-4">
-            {/* Storage status badge */}
-            <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#64748B]">
-              {user && isConfigured ? (
-                <Cloud className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
-              ) : (
-                <HardDrive className="w-4 h-4 text-[#2563EB] shrink-0 mt-0.5" />
-              )}
-              <div>
-                <span className="font-semibold text-[#111827]">
-                  {user && isConfigured ? 'Cloud Sync Active:' : 'Local Storage Mode:'}
-                </span>{' '}
-                {user && isConfigured
-                  ? `Your draft is continuously saved to your private Supabase cloud account and backed up in this browser.`
-                  : `Your portfolio is saved in your browser's local storage. Sign in with Supabase to sync your drafts across devices and publish online.`}
-              </div>
-            </div>
-
+          <div>
             {/* Validation & Completeness Bar */}
             <PortfolioValidationBar data={portfolioData} />
 
@@ -496,7 +327,6 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
             <PortfolioEditor
               data={portfolioData}
               onChange={handleDataChange}
-              onOpenCompletionModal={() => setIsCompletionModalOpen(true)}
               activeSection={activeSection}
               onSectionChange={(sec) => {
                 setActiveSection(sec)
@@ -509,7 +339,7 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
 
         {/* Right Column: Live Portfolio Preview Frame */}
         <div
-          className={`w-full lg:w-[52%] xl:w-[55%] flex-1 bg-[#F1F5F9] overflow-hidden flex flex-col ${
+          className={`w-full lg:w-[52%] xl:w-[55%] bg-[#F1F5F9] lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] ${
             mobileView === 'editor' ? 'hidden lg:flex flex-col' : 'flex flex-col'
           }`}
         >
@@ -521,7 +351,7 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
         </div>
       </main>
 
-      {/* 3. Resume Import Modal */}
+      {/* Resume Import Modal */}
       <ResumeImportModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
@@ -529,80 +359,51 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
         onConfirmImport={handleConfirmImport}
       />
 
-      {/* 4. Local-to-Cloud Draft Migration Modal */}
-      <DraftMigrationModal
-        isOpen={isMigrationModalOpen}
-        onClose={() => setIsMigrationModalOpen(false)}
-        onImportToCloud={handleImportToCloud}
-        onKeepCloud={handleKeepCloud}
-        hasLocalPortfolio={true}
-        hasCloudPortfolio={Boolean(cloudPortfolio)}
-        localSavedTime={portfolioData.updatedAt ? new Date(portfolioData.updatedAt).toLocaleTimeString() : null}
-        cloudSavedTime={cloudPortfolio?.updated_at ? new Date(cloudPortfolio.updated_at).toLocaleTimeString() : null}
-      />
-
-      {/* 5. Destructive Reset Confirmation Modal */}
-      {isResetConfirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-fade-in">
-          <div className="w-full max-w-md bg-white border border-[#E2E8F0] rounded-2xl shadow-2xl p-6 space-y-4">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <span className="p-2.5 rounded-xl bg-rose-50 text-rose-600 border border-rose-200">
-                  <AlertTriangle className="w-5 h-5" />
-                </span>
-                <h3 className="text-base font-bold text-[#111827]">Reset Portfolio Draft?</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsResetConfirmOpen(false)}
-                className="text-[#64748B] hover:text-[#111827]"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <p className="text-xs text-[#64748B] leading-relaxed">
-              Are you sure you want to clear your current portfolio draft? All configured projects, biography, skills, and theme customizations will be reset to a clean blank state. This action cannot be undone.
-            </p>
-
-            <div className="pt-2 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setIsResetConfirmOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-[#64748B] hover:text-[#111827] hover:bg-[#F8FAFC] transition-colors"
-              >
-                Keep Current Draft
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirmClearAll}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-rose-600 hover:bg-rose-500 transition-colors shadow-sm"
-              >
-                Confirm & Reset
-              </button>
-            </div>
-          </div>
-        </div>
+      {draft.conflict && (
+        <DraftConflictDialog
+          kind="portfolio"
+          localTime={draft.conflict.localTime}
+          accountTime={draft.conflict.row.updated_at}
+          onChoose={draft.resolveConflict}
+        />
       )}
 
-      {/* 6. Portfolio Completion & Publishing Modal */}
-      <PortfolioCompletionModal
-        isOpen={isCompletionModalOpen}
-        onClose={() => setIsCompletionModalOpen(false)}
-        portfolioData={portfolioData}
-        cloudPortfolio={cloudPortfolio}
-        onRefreshCloudPortfolio={async () => {
-          if (user?.id) await checkCloudData(user.id)
-        }}
-        onPreview={() => onViewPublic?.()}
-        onOpenAuth={() => {
-          setIsAuthOpen(true)
-          setAuthMode('signup')
-        }}
-        onSlugChange={handleChangeSlug}
-      />
+      {isResetConfirmOpen && (
+        <ConfirmDialog
+          title="Clear this portfolio?"
+          confirmLabel="Clear portfolio"
+          danger
+          onConfirm={handleConfirmClearAll}
+          onCancel={() => setIsResetConfirmOpen(false)}
+        >
+          Everything you entered will be removed, here and in your account
+          {isPublished ? ', and your live page will be empty' : ''}. This cannot be undone.
+        </ConfirmDialog>
+      )}
 
-      {/* 7. Premium Upgrade Modal for Pro Portfolio Themes */}
+      {isSampleConfirmOpen && (
+        <ConfirmDialog
+          title="Replace your portfolio with the sample?"
+          confirmLabel="Load sample"
+          danger
+          onConfirm={loadSample}
+          onCancel={() => setIsSampleConfirmOpen(false)}
+        >
+          The sample takes the place of what you have written
+          {isPublished ? ', on your live page too' : ''}. This cannot be undone.
+        </ConfirmDialog>
+      )}
+
+      {/* Portfolio Completion & Publishing Modal */}
+      {isCompletionModalOpen && (
+        <PortfolioCompletionModal
+          draft={draft}
+          onClose={() => setIsCompletionModalOpen(false)}
+          onPreview={() => onViewPublic?.()}
+        />
+      )}
+
+      {/* Premium Upgrade Modal for Pro Portfolio Themes */}
       <PremiumUpgradeModal
         isOpen={upgradeModal.isOpen}
         itemType="portfolio_theme"
@@ -630,7 +431,7 @@ export const PortfolioPage: React.FC<PortfolioProps> = ({ onBack, onViewPublic }
         }}
       />
 
-      {/* 8. UPI Checkout Modal for Pro Portfolio Themes */}
+      {/* UPI Checkout Modal for Pro Portfolio Themes */}
       <CheckoutModal
         isOpen={checkoutModal.isOpen}
         productId={checkoutModal.productId}

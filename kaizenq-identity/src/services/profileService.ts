@@ -1,6 +1,5 @@
 import { doc, getDoc, setDoc } from 'firebase/firestore'
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage'
-import { db, storage, isFirebaseConfigured } from '../lib/firebase.ts'
+import { db, isFirebaseConfigured } from '../lib/firebase.ts'
 import type { AppUser } from './authService.ts'
 import type { ProfileRow, ProfileInsert, ProfileUpdate } from '../types/database.types.ts'
 
@@ -78,38 +77,6 @@ export const profileService = {
     } catch (err) {
       console.error('profileService.updateProfile failed:', err)
       return { data: null, error: err as Error }
-    }
-  },
-
-  /**
-   * Upload an avatar to Firebase Storage with folder ownership check (avatars/userId/avatar.ext)
-   */
-  async uploadAvatar(userId: string, file: File): Promise<{ path: string | null; publicUrl: string | null; error: Error | null }> {
-    if (!isFirebaseConfigured()) {
-      return { path: null, publicUrl: null, error: new Error('Firebase is not configured.') }
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      return { path: null, publicUrl: null, error: new Error('Avatar image must be under 5MB.') }
-    }
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-    if (!allowedTypes.includes(file.type)) {
-      return { path: null, publicUrl: null, error: new Error('Invalid file type. Allowed: JPEG, PNG, WebP, GIF.') }
-    }
-
-    try {
-      const fileExt = file.name.split('.').pop() || 'png'
-      const filePath = `avatars/${userId}/avatar-${Date.now()}.${fileExt}`
-      const storageRef = ref(storage, filePath)
-
-      await uploadBytes(storageRef, file, { contentType: file.type })
-      const publicUrl = await getDownloadURL(storageRef)
-
-      await this.updateProfile(userId, { avatar_path: publicUrl })
-
-      return { path: filePath, publicUrl, error: null }
-    } catch (err) {
-      return { path: null, publicUrl: null, error: err as Error }
     }
   },
 

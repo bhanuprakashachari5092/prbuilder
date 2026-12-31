@@ -30,7 +30,6 @@ AS $$
   SELECT COALESCE(
     (SELECT is_admin FROM public.profiles WHERE id = auth.uid()),
     (auth.jwt() -> 'app_metadata' ->> 'role') = 'admin',
-    LOWER(auth.jwt() ->> 'email') = 'admin@gmail.com',
     LOWER(auth.jwt() ->> 'email') = 'bhanuprakashachari5092@gmail.com',
     FALSE
   );

@@ -1,5 +1,6 @@
 import type { PortfolioData } from './types.ts'
 import { DEFAULT_EMPTY_PORTFOLIO } from './sampleData.ts'
+import { tidyUrl } from './validation.ts'
 
 const STORAGE_KEY = 'kaizenq_portfolio_draft_v1'
 
@@ -15,53 +16,57 @@ export function checkStorageAvailable(): boolean {
   }
 }
 
-export function loadPortfolioDraft(): { data: PortfolioData; isSample: boolean } {
+/** Fills in anything an older saved copy is missing, so the editor never meets a gap. */
+export function completePortfolio(parsed: Partial<PortfolioData>): PortfolioData {
+  const profile = { ...DEFAULT_EMPTY_PORTFOLIO.profile, ...parsed.profile }
+  for (const link of ['githubUrl', 'linkedinUrl', 'portfolioUrl', 'twitterUrl', 'resumeUrl'] as const) {
+    profile[link] = tidyUrl(profile[link] ?? '')
+  }
+  return {
+    ...DEFAULT_EMPTY_PORTFOLIO,
+    ...parsed,
+    profile,
+    skills: {
+      ...DEFAULT_EMPTY_PORTFOLIO.skills,
+      ...parsed.skills,
+    },
+    contact: {
+      ...DEFAULT_EMPTY_PORTFOLIO.contact,
+      ...parsed.contact,
+    },
+    sectionVisibility: {
+      ...DEFAULT_EMPTY_PORTFOLIO.sectionVisibility,
+      ...parsed.sectionVisibility,
+    },
+    education: Array.isArray(parsed.education) ? parsed.education : DEFAULT_EMPTY_PORTFOLIO.education,
+    projects: Array.isArray(parsed.projects) ? parsed.projects : DEFAULT_EMPTY_PORTFOLIO.projects,
+    experience: Array.isArray(parsed.experience) ? parsed.experience : DEFAULT_EMPTY_PORTFOLIO.experience,
+    achievements: Array.isArray(parsed.achievements) ? parsed.achievements : DEFAULT_EMPTY_PORTFOLIO.achievements,
+    certifications: Array.isArray(parsed.certifications) ? parsed.certifications : DEFAULT_EMPTY_PORTFOLIO.certifications,
+  }
+}
+
+export function loadPortfolioDraft(): { data: PortfolioData; exists: boolean } {
   if (!checkStorageAvailable()) {
-    return { data: DEFAULT_EMPTY_PORTFOLIO, isSample: false }
+    return { data: DEFAULT_EMPTY_PORTFOLIO, exists: false }
   }
 
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) {
       // Clean blank portfolio draft by default - sample content available only on explicit user request
-      return { data: DEFAULT_EMPTY_PORTFOLIO, isSample: false }
+      return { data: DEFAULT_EMPTY_PORTFOLIO, exists: false }
     }
 
     const parsed = JSON.parse(raw) as Partial<PortfolioData>
     if (parsed && typeof parsed === 'object' && parsed.profile) {
-      // Safe merge to ensure all sections and visibility flags exist
-      const merged: PortfolioData = {
-        ...DEFAULT_EMPTY_PORTFOLIO,
-        ...parsed,
-        profile: {
-          ...DEFAULT_EMPTY_PORTFOLIO.profile,
-          ...parsed.profile,
-        },
-        skills: {
-          ...DEFAULT_EMPTY_PORTFOLIO.skills,
-          ...parsed.skills,
-        },
-        contact: {
-          ...DEFAULT_EMPTY_PORTFOLIO.contact,
-          ...parsed.contact,
-        },
-        sectionVisibility: {
-          ...DEFAULT_EMPTY_PORTFOLIO.sectionVisibility,
-          ...parsed.sectionVisibility,
-        },
-        education: Array.isArray(parsed.education) ? parsed.education : DEFAULT_EMPTY_PORTFOLIO.education,
-        projects: Array.isArray(parsed.projects) ? parsed.projects : DEFAULT_EMPTY_PORTFOLIO.projects,
-        experience: Array.isArray(parsed.experience) ? parsed.experience : DEFAULT_EMPTY_PORTFOLIO.experience,
-        achievements: Array.isArray(parsed.achievements) ? parsed.achievements : DEFAULT_EMPTY_PORTFOLIO.achievements,
-        certifications: Array.isArray(parsed.certifications) ? parsed.certifications : DEFAULT_EMPTY_PORTFOLIO.certifications,
-      }
-      return { data: merged, isSample: false }
+      return { data: completePortfolio(parsed), exists: true }
     }
   } catch (err) {
     console.warn('Failed to parse portfolio draft from localStorage:', err)
   }
 
-  return { data: DEFAULT_EMPTY_PORTFOLIO, isSample: false }
+  return { data: DEFAULT_EMPTY_PORTFOLIO, exists: false }
 }
 
 export function savePortfolioDraft(data: PortfolioData): boolean {
@@ -88,4 +93,15 @@ export function clearPortfolioDraft(): boolean {
   } catch {
     return false
   }
+}
+
+/** True once the person has entered something of their own, beyond the name, email and link we fill in. */
+export function portfolioHasContent(data: PortfolioData): boolean {
+  const { title, photoUrl, location, shortBio, aboutMe, phone, linkedinUrl, githubUrl } = data.profile
+  return (
+    [title, photoUrl, location, shortBio, aboutMe, phone, linkedinUrl, githubUrl].some((v) => v?.trim()) ||
+    [data.education, data.projects, data.experience, data.achievements, data.certifications, ...Object.values(data.skills)].some(
+      (list) => list?.length > 0,
+    )
+  )
 }

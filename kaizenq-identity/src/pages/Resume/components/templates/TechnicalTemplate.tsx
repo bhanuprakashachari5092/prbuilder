@@ -62,7 +62,7 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
       >
         <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1">
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-950 font-mono">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-gray-950">
               {personalInfo.fullName || 'Your Name'}
             </h1>
 
@@ -73,14 +73,14 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
             )}
           </div>
           {personalInfo.location && (
-            <span className="text-xs font-mono text-gray-600 self-start sm:self-auto">
+            <span className="text-xs text-gray-600 self-start sm:self-auto">
               {personalInfo.location}
             </span>
           )}
         </div>
 
         {/* Contact Links */}
-        <div className="text-xs text-gray-700 mt-2.5 pt-2 border-t border-gray-200 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono">
+        <div className="text-xs text-gray-700 mt-2.5 pt-2 border-t border-gray-200 flex flex-wrap items-center gap-x-3 gap-y-1">
           {personalInfo.email && (
             <a
               href={`mailto:${personalInfo.email}`}
@@ -140,13 +140,13 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
       {/* 2. Technical Skills Matrix (Prominent for Technical Roles) */}
       {showSkills && (
         <section className="mb-4 break-inside-avoid">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 font-mono border-b border-gray-300 pb-0.5 mb-2">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 border-b border-gray-300 pb-0.5 mb-2">
             Technical Competencies
           </h2>
           <div className="space-y-1.5 text-xs sm:text-sm">
             {skills.languages.length > 0 && (
               <div className="flex flex-wrap items-baseline gap-1.5">
-                <span className="font-bold text-gray-900 w-36 shrink-0 font-mono text-xs">
+                <span className="font-bold text-gray-900 w-36 shrink-0 text-xs">
                   Languages:
                 </span>
                 <span className="text-gray-800">{skills.languages.join(' • ')}</span>
@@ -154,7 +154,7 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
             )}
             {skills.frameworks.length > 0 && (
               <div className="flex flex-wrap items-baseline gap-1.5">
-                <span className="font-bold text-gray-900 w-36 shrink-0 font-mono text-xs">
+                <span className="font-bold text-gray-900 w-36 shrink-0 text-xs">
                   Frameworks & Libs:
                 </span>
                 <span className="text-gray-800">{skills.frameworks.join(' • ')}</span>
@@ -162,7 +162,7 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
             )}
             {skills.tools.length > 0 && (
               <div className="flex flex-wrap items-baseline gap-1.5">
-                <span className="font-bold text-gray-900 w-36 shrink-0 font-mono text-xs">
+                <span className="font-bold text-gray-900 w-36 shrink-0 text-xs">
                   Tools & Systems:
                 </span>
                 <span className="text-gray-800">{skills.tools.join(' • ')}</span>
@@ -170,7 +170,7 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
             )}
             {skills.softSkills.length > 0 && (
               <div className="flex flex-wrap items-baseline gap-1.5">
-                <span className="font-bold text-gray-900 w-36 shrink-0 font-mono text-xs">
+                <span className="font-bold text-gray-900 w-36 shrink-0 text-xs">
                   Core Practices:
                 </span>
                 <span className="text-gray-800">{skills.softSkills.join(' • ')}</span>
@@ -183,7 +183,7 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
       {/* 3. Professional Summary */}
       {showSummary && (
         <section className="mb-4 break-inside-avoid">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 font-mono border-b border-gray-300 pb-0.5 mb-1.5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 border-b border-gray-300 pb-0.5 mb-1.5">
             Engineering Summary
           </h2>
           <p className="text-xs sm:text-sm text-gray-800 leading-relaxed text-justify">
@@ -195,7 +195,7 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
       {/* 4. Experience */}
       {showExperience && (
         <section className="mb-4">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 font-mono border-b border-gray-300 pb-0.5 mb-2.5 break-after-avoid">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 border-b border-gray-300 pb-0.5 mb-2.5 break-after-avoid">
             Experience & Engineering Impact
           </h2>
           <div className="space-y-3.5">
@@ -203,11 +203,11 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
               <div key={exp.id} className="text-xs sm:text-sm break-inside-avoid">
                 <div className="flex justify-between items-baseline">
                   <span className="font-bold text-gray-950">{exp.role}</span>
-                  <span className="text-gray-600 font-mono text-xs">
+                  <span className="text-gray-600 text-xs">
                     {exp.startDate} – {exp.endDate || 'Present'}
                   </span>
                 </div>
-                <p className="text-gray-700 italic font-mono text-xs mb-1.5">{exp.organization}</p>
+                <p className="text-gray-700 italic text-xs mb-1.5">{exp.organization}</p>
                 {exp.bullets.length > 0 && (
                   <ul className="list-disc list-outside pl-4 space-y-1 text-gray-800 leading-relaxed">
                     {exp.bullets.map((b, idx) => (
@@ -224,7 +224,7 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
       {/* 5. Key Projects */}
       {showProjects && (
         <section className="mb-4">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 font-mono border-b border-gray-300 pb-0.5 mb-2.5 break-after-avoid">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 border-b border-gray-300 pb-0.5 mb-2.5 break-after-avoid">
             Featured Technical Projects
           </h2>
           <div className="space-y-3">
@@ -234,13 +234,13 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
                   <div className="font-bold text-gray-950">
                     <span>{proj.name}</span>
                     {proj.technologies.length > 0 && (
-                      <span className="font-mono text-xs font-normal text-gray-600">
+                      <span className="text-xs font-normal text-gray-600">
                         {' '}
                         [{proj.technologies.join(', ')}]
                       </span>
                     )}
                   </div>
-                  <div className="text-xs font-mono flex items-center gap-2">
+                  <div className="text-xs flex items-center gap-2">
                     {proj.githubUrl && (
                       <a
                         href={formatUrl(proj.githubUrl)}
@@ -273,7 +273,7 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
       {/* 6. Education */}
       {showEducation && (
         <section className="mb-4 break-inside-avoid">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 font-mono border-b border-gray-300 pb-0.5 mb-2">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 border-b border-gray-300 pb-0.5 mb-2">
             Education
           </h2>
           <div className="space-y-2">
@@ -281,7 +281,7 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
               <div key={edu.id} className="text-xs sm:text-sm">
                 <div className="flex justify-between items-baseline">
                   <span className="font-bold text-gray-950">{edu.institution}</span>
-                  <span className="text-gray-600 font-mono text-xs">
+                  <span className="text-gray-600 text-xs">
                     {edu.startDate} – {edu.endDate || 'Present'}
                   </span>
                 </div>
@@ -291,7 +291,7 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
                     {edu.fieldOfStudy ? ` in ${edu.fieldOfStudy}` : ''}
                   </span>
                   {edu.grade && (
-                    <span className="text-gray-600 font-mono text-xs">GPA / Score: {edu.grade}</span>
+                    <span className="text-gray-600 text-xs">GPA / Score: {edu.grade}</span>
                   )}
                 </div>
               </div>
@@ -303,7 +303,7 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
       {/* 7. Certifications */}
       {showCertifications && (
         <section className="mb-4 break-inside-avoid">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 font-mono border-b border-gray-300 pb-0.5 mb-1.5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 border-b border-gray-300 pb-0.5 mb-1.5">
             Certifications & Accreditations
           </h2>
           <ul className="list-disc list-outside pl-4 space-y-1 text-xs sm:text-sm text-gray-800">
@@ -312,14 +312,14 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
                 <span className="font-semibold text-gray-950">{cert.name}</span>
                 <span className="text-gray-700"> — {cert.issuer}</span>
                 {cert.issueDate && (
-                  <span className="text-gray-500 font-mono text-xs"> ({cert.issueDate})</span>
+                  <span className="text-gray-500 text-xs"> ({cert.issueDate})</span>
                 )}
                 {cert.credentialUrl && (
                   <a
                     href={formatUrl(cert.credentialUrl)}
                     target="_blank"
                     rel="noreferrer"
-                    className="ml-2 font-mono text-[11px] text-gray-700 hover:underline"
+                    className="ml-2 text-[11px] text-gray-700 hover:underline"
                   >
                     [Verify]
                   </a>
@@ -333,25 +333,25 @@ export const TechnicalTemplate: React.FC<TechnicalTemplateProps> = ({ data }) =>
       {/* 8. Additional Information */}
       {showAdditional && (
         <section className="mb-3 break-inside-avoid">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 font-mono border-b border-gray-300 pb-0.5 mb-1.5">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-gray-950 border-b border-gray-300 pb-0.5 mb-1.5">
             Additional Details
           </h2>
           <div className="space-y-1 text-xs sm:text-sm">
             {additional.achievements.length > 0 && (
               <p>
-                <strong className="font-semibold text-gray-950 font-mono text-xs">Achievements: </strong>
+                <strong className="font-semibold text-gray-950 text-xs">Achievements: </strong>
                 <span className="text-gray-800">{additional.achievements.join(' • ')}</span>
               </p>
             )}
             {additional.coursework.length > 0 && (
               <p>
-                <strong className="font-semibold text-gray-950 font-mono text-xs">Coursework: </strong>
+                <strong className="font-semibold text-gray-950 text-xs">Coursework: </strong>
                 <span className="text-gray-800">{additional.coursework.join(', ')}</span>
               </p>
             )}
             {additional.languages.length > 0 && (
               <p>
-                <strong className="font-semibold text-gray-950 font-mono text-xs">Languages: </strong>
+                <strong className="font-semibold text-gray-950 text-xs">Languages: </strong>
                 <span className="text-gray-800">{additional.languages.join(', ')}</span>
               </p>
             )}

@@ -52,7 +52,8 @@ export const resumeService = {
         user_id: userId,
         title,
         selected_template: template,
-        resume_data: resumeData as unknown as ResumeRow['resume_data'],
+        // Firestore refuses a document with an undefined field; a JSON copy leaves those out
+        resume_data: JSON.parse(JSON.stringify(resumeData)) as ResumeRow['resume_data'],
         created_at: existing?.created_at || now,
         updated_at: now,
       }

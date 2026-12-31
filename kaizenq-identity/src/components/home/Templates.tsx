@@ -1,141 +1,145 @@
 import React, { useState } from 'react'
 import { motion } from 'motion/react'
-import { Check, Sparkles, ArrowRight, Eye } from 'lucide-react'
+import { ArrowRight, Check, ChevronLeft, ChevronRight, FileText, Globe } from 'lucide-react'
 import { Container } from '../ui/Container.tsx'
 import { Button } from '../ui/Button.tsx'
-import { TEMPLATES_DATA, type TemplateItem } from '../../lib/constants.ts'
+import { Reveal3D } from '../ui/Reveal3D.tsx'
+import { Thumbnail } from './TemplateArt.tsx'
+import { TEMPLATES_DATA, type TemplateKind } from '../../lib/constants.ts'
+import { useOpenBuilder } from '../../hooks/useOpenBuilder.ts'
+import { useReducedMotion } from '../../hooks/useReducedMotion.ts'
+import { useMediaQuery } from '../../hooks/useMediaQuery.ts'
+import { cn } from '../../lib/utils.ts'
 
-export interface TemplatesProps {
-  onSelectTemplate?: (templateId: string) => void
-}
+const KINDS: { id: TemplateKind; label: string; icon: React.ReactNode }[] = [
+  { id: 'portfolio', label: 'Portfolio themes', icon: <Globe className="w-4 h-4" /> },
+  { id: 'resume', label: 'Resume templates', icon: <FileText className="w-4 h-4" /> },
+]
 
-export const Templates: React.FC<TemplatesProps> = ({ onSelectTemplate }) => {
-  const [activeTemplate, setActiveTemplate] = useState<string>(TEMPLATES_DATA[0].id)
+export const Templates: React.FC = () => {
+  const openBuilder = useOpenBuilder()
+  const reduced = useReducedMotion()
+  const isWide = useMediaQuery('(min-width: 768px)')
+  const [kind, setKind] = useState<TemplateKind>('portfolio')
+  const [active, setActive] = useState(0)
 
-  const selectedTemplate: TemplateItem =
-    TEMPLATES_DATA.find((t) => t.id === activeTemplate) || TEMPLATES_DATA[0]
+  const items = TEMPLATES_DATA.filter((t) => t.kind === kind)
+  const selected = items[active]
+  const step = (by: number) => setActive((i) => (i + by + items.length) % items.length)
 
   return (
-    <section id="templates" className="py-20 sm:py-28 relative scroll-mt-20 bg-[#F7F9FC]">
+    <section id="templates" className="py-20 sm:py-28 relative scroll-mt-16 bg-[#DCE9FF] overflow-hidden">
       <Container size="xl">
-        <div className="text-center max-w-2xl mx-auto mb-14 sm:mb-16">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-xs font-mono text-[#2563EB] mb-4">
-            <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
-            <span>Curated Layouts</span>
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-[#111827] tracking-tight font-sans">
-            Tailored Layouts for Every Career Stage
+        <Reveal3D className="text-center max-w-2xl mx-auto">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-[#111827] tracking-tight">
+            Pick a look that fits your work
           </h2>
-          <p className="mt-3.5 text-sm sm:text-base text-[#64748B] leading-relaxed">
-            Every template is meticulously engineered for typography balance, recruiter readability, and instant preview.
+          <p className="mt-3.5 text-base text-[#475569] leading-relaxed">
+            Four portfolio themes and four resume templates. Some are paid upgrades. Switch whenever you like and your content stays the same.
           </p>
-        </div>
-
-        {/* Template Selector Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-          {TEMPLATES_DATA.map((template) => {
-            const isSelected = activeTemplate === template.id
-
-            return (
-              <div
-                key={template.id}
-                onClick={() => setActiveTemplate(template.id)}
-                className={`p-6 rounded-2xl cursor-pointer transition-all duration-300 border flex flex-col justify-between ${
-                  isSelected
-                    ? 'bg-[#EFF6FF] border-[#2563EB] shadow-sm'
-                    : 'bg-white border-[#E2E8F0] hover:border-[#CBD5E1]'
-                }`}
+          <div className="mt-7 inline-flex p-1 rounded-xl bg-white shadow-sm">
+            {KINDS.map((k) => (
+              <button
+                key={k.id}
+                type="button"
+                aria-pressed={kind === k.id}
+                onClick={() => {
+                  setKind(k.id)
+                  setActive(0)
+                }}
+                className={cn(
+                  'inline-flex items-center gap-2 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-semibold transition-colors cursor-pointer',
+                  kind === k.id ? 'bg-[#2563EB] text-white' : 'text-[#475569] hover:text-[#111827]',
+                )}
               >
-                <div>
-                  <div className="flex items-center justify-between mb-4">
-                    <span
-                      className={`text-[11px] font-mono px-2 py-0.5 rounded font-semibold border ${
-                        isSelected
-                          ? 'bg-white text-[#2563EB] border-[#BFDBFE]'
-                          : 'bg-[#F1F5F9] text-[#64748B] border-[#E2E8F0]'
-                      }`}
-                    >
-                      {template.tag}
-                    </span>
-                    {isSelected && (
-                      <span className="flex items-center gap-1 text-[11px] font-medium text-[#2563EB]">
-                        <Check className="w-3.5 h-3.5 text-[#2563EB]" /> Selected
-                      </span>
-                    )}
-                  </div>
+                {k.icon}
+                {k.label}
+              </button>
+            ))}
+          </div>
+        </Reveal3D>
 
-                  <h3 className="text-lg font-bold text-[#111827] font-sans">
-                    {template.name}
-                  </h3>
-                  <p className="mt-2 text-xs text-[#64748B] leading-relaxed">
-                    {template.description}
-                  </p>
-                </div>
-
-                <div className="mt-6 pt-4 border-t border-[#E2E8F0]">
-                  <p className="text-[11px] font-mono text-[#64748B]">
-                    Best for: <span className="text-[#111827] font-semibold">{template.recommendedFor}</span>
-                  </p>
-                </div>
-              </div>
+        {/* 3D coverflow */}
+        <div className="relative mt-12 h-[330px] sm:h-[380px] [perspective:1300px]">
+          {items.map((item, i) => {
+            // Shortest way round, so the ring has no first or last card
+            let offset = i - active
+            if (offset > items.length / 2) offset -= items.length
+            if (offset < -items.length / 2 + 0.5) offset += items.length
+            const distance = Math.abs(offset)
+            return (
+              <motion.button
+                key={item.id}
+                type="button"
+                onClick={() => setActive(i)}
+                aria-label={`Show ${item.name}`}
+                aria-pressed={offset === 0}
+                initial={false}
+                animate={{
+                  x: `${offset * (isWide ? 62 : 34)}%`,
+                  z: distance * -220,
+                  rotateY: reduced ? 0 : offset * -34,
+                  opacity: distance > 1 ? 0.35 : 1,
+                }}
+                transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 130, damping: 20 }}
+                style={{ zIndex: 10 - distance }}
+                className="absolute inset-y-0 inset-x-0 mx-auto w-[min(460px,80vw)] rounded-2xl overflow-hidden text-left shadow-[0_30px_60px_-20px_rgba(20,33,79,0.45)] cursor-pointer focus-visible:outline-3 focus-visible:outline-[#2563EB]"
+              >
+                <Thumbnail item={item} />
+              </motion.button>
             )
           })}
         </div>
 
-        {/* Active Template Deep-Dive Preview Panel */}
+        <div className="mt-8 flex items-center justify-center gap-4">
+          <button
+            type="button"
+            onClick={() => step(-1)}
+            aria-label="Previous template"
+            className="w-11 h-11 rounded-xl bg-white shadow-sm flex items-center justify-center text-[#111827] hover:text-[#2563EB] cursor-pointer"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <p className="min-w-44 text-center text-lg font-bold text-[#111827]" aria-live="polite">
+            {selected.name}
+          </p>
+          <button
+            type="button"
+            onClick={() => step(1)}
+            aria-label="Next template"
+            className="w-11 h-11 rounded-xl bg-white shadow-sm flex items-center justify-center text-[#111827] hover:text-[#2563EB] cursor-pointer"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        </div>
+
         <motion.div
-          key={selectedTemplate.id}
-          initial={{ opacity: 0, y: 16 }}
+          key={selected.id}
+          initial={reduced ? false : { opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="p-8 rounded-2xl bg-white border border-[#E2E8F0] shadow-sm flex flex-col lg:flex-row items-center justify-between gap-8"
+          transition={{ duration: 0.35 }}
+          className="mt-4 max-w-2xl mx-auto text-center"
         >
-          <div className="flex-1 space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-xs text-[#2563EB]">
-              <Sparkles className="w-3.5 h-3.5 text-[#2563EB]" />
-              <span>Previewing: {selectedTemplate.name}</span>
-            </div>
-
-            <h4 className="text-2xl font-bold text-[#111827] font-sans">
-              Engineered with precision for {selectedTemplate.recommendedFor}
-            </h4>
-
-            <p className="text-sm text-[#64748B] max-w-xl">
-              Zero clutter, maximum signal. Features structured Markdown rendering, instant
-              collapsible code snippets, and automated project cards.
-            </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-              {selectedTemplate.features.map((feat) => (
-                <div
-                  key={feat}
-                  className="p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs text-[#111827] flex items-center gap-2"
-                >
-                  <Check className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
-                  <span>{feat}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0">
-            <Button
-              variant="outline"
-              size="md"
-              leftIcon={<Eye className="w-4 h-4 text-[#2563EB]" />}
-              onClick={() => onSelectTemplate?.(selectedTemplate.id)}
-            >
-              Interactive Preview
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              rightIcon={<ArrowRight className="w-4 h-4" />}
-              onClick={() => onSelectTemplate?.(selectedTemplate.id)}
-            >
-              Start With This Template
-            </Button>
-          </div>
+          <p className="text-base text-[#334155] leading-relaxed">
+            {selected.description} Good for {selected.recommendedFor}.
+          </p>
+          <ul className="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-2 text-sm text-[#334155]">
+            {selected.features.map((feature) => (
+              <li key={feature} className="flex items-center gap-2">
+                <Check className="w-4 h-4 text-[#2563EB]" />
+                {feature}
+              </li>
+            ))}
+          </ul>
+          <Button
+            variant="primary"
+            size="lg"
+            className="mt-7"
+            rightIcon={<ArrowRight className="w-4 h-4" />}
+            onClick={() => openBuilder(kind)}
+          >
+            {kind === 'portfolio' ? 'Open Portfolio Studio' : 'Open Resume Builder'}
+          </Button>
         </motion.div>
       </Container>
     </section>

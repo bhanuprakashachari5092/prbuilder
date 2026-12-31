@@ -28,6 +28,8 @@ export interface ResumePricingSectionProps {
   currentTemplate: ResumeTemplateId
   onSelectTemplate: (template: ResumeTemplateId) => void
   entitlements: EntitlementsState
+  isExpanded: boolean
+  onExpandedChange: (open: boolean) => void
   onProceedToCheckout: (
     productId: string,
     amountPaise: number,
@@ -130,11 +132,12 @@ export const ResumePricingSection: React.FC<ResumePricingSectionProps> = ({
   currentTemplate,
   onSelectTemplate,
   entitlements,
+  isExpanded,
+  onExpandedChange,
   onProceedToCheckout,
   className = '',
 }) => {
   const catalog = usePricingCatalog()
-  const [isExpanded, setIsExpanded] = useState<boolean>(true)
   const [activeTab, setActiveTab] = useState<'calculator' | 'templates' | 'customization' | 'bundle'>('calculator')
   const [selectedAddonIds, setSelectedAddonIds] = useState<string[]>([])
   const [previewTemplate, setPreviewTemplate] = useState<TemplateMetadata | null>(null)
@@ -157,6 +160,8 @@ export const ResumePricingSection: React.FC<ResumePricingSectionProps> = ({
 
   const currentTemplateName =
     RESUME_TEMPLATES.find((t) => t.id === currentTemplate)?.name || 'Resume Template'
+
+  if (!isExpanded) return null
 
   return (
     <div
@@ -240,7 +245,7 @@ export const ResumePricingSection: React.FC<ResumePricingSectionProps> = ({
           )}
 
           <button
-            onClick={() => setIsExpanded(!isExpanded)}
+            onClick={() => onExpandedChange(!isExpanded)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#CBD5E1] bg-white hover:bg-[#F8FAFC] text-xs font-semibold text-[#334155] transition-colors cursor-pointer"
             title={isExpanded ? 'Collapse Pricing & Templates' : 'Expand Pricing & Templates'}
           >
@@ -256,6 +261,7 @@ export const ResumePricingSection: React.FC<ResumePricingSectionProps> = ({
           {/* TAB 0: INTERACTIVE SELECTION PRICING CALCULATOR */}
           {activeTab === 'calculator' && (
             <FeaturePricingCalculator
+              hideHeaderBanner
               mode="resume"
               selectedTemplateOrTheme={currentTemplate}
               onSelectTemplateOrTheme={(id) => onSelectTemplate(id as ResumeTemplateId)}

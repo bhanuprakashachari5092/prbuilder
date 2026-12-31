@@ -192,7 +192,7 @@ export const LivePricingSummary: React.FC<LivePricingSummaryProps> = ({
 
   return (
     <div
-      className={`max-w-5xl mx-auto rounded-3xl border border-blue-200 bg-white shadow-xl shadow-blue-500/5 text-[#0F172A] sticky bottom-4 z-20 overflow-hidden transition-all ${className}`}
+      className={`max-w-5xl mx-auto rounded-3xl border border-blue-200 bg-white shadow-xl shadow-blue-500/5 text-[#0F172A] overflow-hidden transition-all ${className}`}
     >
       {/* Desktop Header */}
       <div className="hidden md:flex items-center justify-between px-6 py-3.5 bg-gradient-to-r from-blue-50/70 via-indigo-50/30 to-white border-b border-slate-200">

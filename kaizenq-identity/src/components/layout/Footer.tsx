@@ -1,25 +1,38 @@
 import React from 'react'
 import { PRLogo } from '../brand/PRLogo.tsx'
 import { Container } from '../ui/Container.tsx'
+import { PaperWords, type PaperLine } from '../ui/PaperWords.tsx'
 import { useApp } from '../../app/providers/AppContext.ts'
+import { useHomeSection } from '../../hooks/useHomeSection.ts'
 import { SITE_CONFIG } from '../../lib/constants.ts'
+
+const POWERED_BY: PaperLine = { text: 'Powered by', scale: 0.5 }
+const PAPER_PHRASES: PaperLine[][] = [
+  [{ text: 'PR Builder' }],
+  [POWERED_BY, { text: SITE_CONFIG.parentCompany }],
+]
+const PAPER_PHRASES_NARROW: PaperLine[][] = [
+  [{ text: 'PR Builder' }],
+  [POWERED_BY, ...SITE_CONFIG.parentCompany.split(' ').map((text) => ({ text }))],
+]
 
 export const Footer: React.FC = () => {
   const { setCurrentRoute } = useApp()
+  const goToSection = useHomeSection()
 
   const handleBuilderClick = (target: 'resume' | 'portfolio') => {
     setCurrentRoute(target)
   }
 
   return (
-    <footer className="border-t border-[#E2E8F0] bg-white text-[#64748B] pt-16 pb-12">
+    <footer className="relative z-10 border-t border-[#E2E8F0] bg-white text-[#64748B] pt-16">
       <Container size="xl">
         <div className="grid grid-cols-2 md:grid-cols-5 gap-8 lg:gap-12 mb-12">
           {/* Brand Column */}
           <div className="col-span-2">
             <PRLogo size="lg" tagline="Professional Identity & Portfolio Studio" />
             <p className="mt-4 text-xs sm:text-sm text-[#64748B] max-w-sm leading-relaxed">
-              PR Builder helps students and professionals create polished, ATS-compliant resumes and personal web portfolios that showcase their skills, work, and potential.
+              PR Builder helps students and professionals create ATS-friendly resumes and personal portfolio websites that show their skills and work.
             </p>
 
             <div className="mt-6 flex items-center gap-3">
@@ -33,33 +46,6 @@ export const Footer: React.FC = () => {
                 <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24">
                   <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
                 </svg>
-              </a>
-
-              <a
-                href="https://www.shaivikaittechnologies.in"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] text-xs font-semibold text-slate-700 hover:text-blue-600 hover:border-blue-300 transition-all shadow-2xs"
-                title="Visit Shaivikait Technologies"
-              >
-                <span className="text-[11px] text-slate-400 font-normal">Powered by</span>
-                <span className="font-bold text-slate-900 hover:text-blue-600">Shaivikait Technologies</span>
-                <span className="text-[10px] text-blue-500 font-mono">↗</span>
-              </a>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] text-[11px] text-[#2563EB]">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span>PR Builder Platform Online</span>
-              </div>
-              <a
-                href="https://www.shaivikaittechnologies.in"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[11px] text-slate-500 hover:text-blue-600 transition-colors font-mono"
-              >
-                www.shaivikaittechnologies.in
               </a>
             </div>
           </div>
@@ -87,14 +73,20 @@ export const Footer: React.FC = () => {
                 </button>
               </li>
               <li>
-                <a href="#features" className="hover:text-[#111827] transition-colors text-[#64748B]">
+                <button
+                  onClick={() => goToSection('features')}
+                  className="hover:text-[#111827] transition-colors cursor-pointer text-left text-[#64748B]"
+                >
                   Core Features
-                </a>
+                </button>
               </li>
               <li>
-                <a href="#how-it-works" className="hover:text-[#111827] transition-colors text-[#64748B]">
+                <button
+                  onClick={() => goToSection('how-it-works')}
+                  className="hover:text-[#111827] transition-colors cursor-pointer text-left text-[#64748B]"
+                >
                   How It Works
-                </a>
+                </button>
               </li>
             </ul>
           </div>
@@ -106,16 +98,19 @@ export const Footer: React.FC = () => {
             </h4>
             <ul className="space-y-2.5 text-xs sm:text-sm text-[#64748B]">
               <li>
-                <span>ATS Compliance Guide</span>
+                <a href="/portfolio-view.html" className="hover:text-[#111827] transition-colors">
+                  Sample portfolio
+                </a>
               </li>
               <li>
-                <span>Portfolio Design Systems</span>
+                <a href="/resume-view.html" className="hover:text-[#111827] transition-colors">
+                  Sample resume
+                </a>
               </li>
               <li>
-                <span>Recruiter Formats</span>
-              </li>
-              <li>
-                <span>Student Identity Standards</span>
+                <a href="/PR_BUILDER_PROJECT_DOCUMENTATION.pdf" className="hover:text-[#111827] transition-colors">
+                  Documentation (PDF)
+                </a>
               </li>
             </ul>
           </div>
@@ -123,7 +118,7 @@ export const Footer: React.FC = () => {
           {/* Legal & Compliance */}
           <div>
             <h4 className="text-xs font-semibold uppercase tracking-wider text-[#111827] mb-4">
-              Legal & Compliance
+              Legal & Support
             </h4>
             <ul className="space-y-2.5 text-xs sm:text-sm text-[#64748B]">
               <li>
@@ -137,38 +132,39 @@ export const Footer: React.FC = () => {
                 </a>
               </li>
               <li>
-                <span>Refund & Cancellation Policy</span>
-              </li>
-              <li>
-                <span>Contact: support@prbuilder.xyz</span>
+                <a href="mailto:support@prbuilder.xyz" className="hover:text-[#111827] transition-colors break-all">
+                  support@prbuilder.xyz
+                </a>
               </li>
             </ul>
           </div>
         </div>
+      </Container>
 
-        {/* Bottom Legal / Dynamic Copyright */}
-        <div className="pt-8 border-t border-[#E2E8F0] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#94A3B8]">
-          <div className="flex flex-col sm:flex-row items-center gap-2 text-center sm:text-left">
+      {/* Names made of small papers. The same text is in the line below for screen readers. */}
+      <div className="bg-[#14214F] text-[#B9C9F2]">
+        <Container size="xl">
+          <PaperWords
+            phrases={PAPER_PHRASES}
+            narrowPhrases={PAPER_PHRASES_NARROW}
+            className="h-56 sm:h-64 lg:h-80"
+          />
+          <div className="pb-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-center">
             <p>© {new Date().getFullYear()} PR Builder. All rights reserved.</p>
-            <span className="hidden sm:inline text-slate-300">•</span>
-            <p className="flex items-center gap-1 font-medium text-slate-600">
-              <span>Powered by</span>
+            <p>
+              Powered by{' '}
               <a
-                href="https://www.shaivikaittechnologies.in"
+                href={SITE_CONFIG.parentCompanyUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-bold text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-0.5"
+                className="font-semibold text-white underline-offset-4 hover:underline"
               >
-                <span>Shaivikait Technologies</span>
-                <span className="text-[11px] text-slate-400 font-mono">(www.shaivikaittechnologies.in)</span>
+                {SITE_CONFIG.parentCompany}
               </a>
             </p>
           </div>
-          <p className="text-center sm:text-right max-w-md">
-            Architected by Shaivikait Technologies. Engineered for students, builders, and hiring teams.
-          </p>
-        </div>
-      </Container>
+        </Container>
+      </div>
     </footer>
   )
 }

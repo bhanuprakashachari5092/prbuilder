@@ -2,6 +2,7 @@ import assert from 'node:assert'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { claimLocalDrafts } from '../src/lib/localDrafts.ts'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const rootDir = path.resolve(__dirname, '..')
@@ -268,11 +269,46 @@ it('Does not create duplicate profiles for returning users', async () => {
 
 console.log('\n--- 4. Codebase & Component Source Audits ---')
 
-it('authService.ts implements signInWithGoogle with prompt: select_account and offline access', () => {
+it('authService.ts signs in with Google through a Firebase popup and account chooser', () => {
   const authCode = fs.readFileSync(path.join(rootDir, 'src', 'services', 'authService.ts'), 'utf8')
-  assert(authCode.includes("provider: 'google'"), 'Calls Supabase OAuth with google provider')
-  assert(authCode.includes('select_account'), 'Forces select_account prompt to prevent stuck OAuth state')
-  assert(authCode.includes('parseOAuthCallback'), 'Exports parseOAuthCallback helper')
+  assert(authCode.includes('new GoogleAuthProvider()'), 'Uses the Firebase Google provider')
+  assert(authCode.includes('signInWithPopup(auth, provider)'), 'Signs in with a popup')
+  assert(authCode.includes('select_account'), 'Always offers the account chooser')
+  for (const code of ['popup-closed-by-user', 'popup-blocked', 'network-request-failed', 'account-exists-with-different-credential']) {
+    assert(authCode.includes(`auth/${code}`), `Explains ${code} in plain words`)
+  }
+})
+
+it('Email links are completed inside the app with Firebase action codes', () => {
+  const authCode = fs.readFileSync(path.join(rootDir, 'src', 'services', 'authService.ts'), 'utf8')
+  for (const call of ['verifyPasswordResetCode(auth, code)', 'confirmPasswordReset(auth, code, password)', 'applyActionCode(auth, code)']) {
+    assert(authCode.includes(call), `Calls ${call}`)
+  }
+})
+
+it('AuthModal starts on the requested tab each time it opens', () => {
+  const authIndex = fs.readFileSync(path.join(rootDir, 'src', 'pages', 'Auth', 'index.tsx'), 'utf8')
+  assert(authIndex.includes('isOpen ? <AuthDialog {...props} /> : null'), 'Dialog is mounted fresh on every open')
+})
+
+it('Local drafts are kept apart between accounts on one browser', () => {
+  const store = new Map()
+  globalThis.localStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  }
+  const key = 'kaizenq_resume_draft_v1'
+  store.set(key, 'started before sign-in')
+  claimLocalDrafts('a')
+  assert.strictEqual(store.get(key), 'started before sign-in', 'First account keeps the draft it started')
+  claimLocalDrafts('b')
+  assert.strictEqual(store.has(key), false, 'Second account does not see it')
+  store.set(key, 'draft of b')
+  claimLocalDrafts('a')
+  assert.strictEqual(store.get(key), 'started before sign-in', 'First account gets its draft back')
+  claimLocalDrafts('b')
+  assert.strictEqual(store.get(key), 'draft of b', 'Second account gets its draft back')
 })
 
 it('AuthCardContent in Auth/index.tsx provides accessible Continue with Google button', () => {
@@ -286,14 +322,12 @@ it('AuthCardContent in Auth/index.tsx provides accessible Continue with Google b
 it('AuthCallbackView.tsx handles OAuth verification, errors, and redirection', () => {
   const callbackCode = fs.readFileSync(path.join(rootDir, 'src', 'pages', 'Auth', 'components', 'AuthCallbackView.tsx'), 'utf8')
   assert(callbackCode.includes('processOAuthCallback'), 'Processes callback on mount')
-  assert(callbackCode.includes('setSession'), 'Directly establishes session from implicit flow tokens')
-  assert(callbackCode.includes('exchangeCodeForSession'), 'Exchanges authorization code for PKCE flow')
   assert(callbackCode.includes('validateRedirectRoute'), 'Validates redirect parameter against known internal routes')
   assert(callbackCode.includes('replaceState'), 'Cleans address bar of sensitive tokens and callback path')
   assert(callbackCode.includes('isProcessingRef'), 'Guards against duplicate executions in React StrictMode')
   assert(callbackCode.includes('syncProfileWithAuthUser'), 'Synchronizes user profile from session')
-  assert(callbackCode.includes('Completing Google Authentication'), 'Provides accessible loading feedback')
-  assert(callbackCode.includes('Try Continue with Google Again'), 'Provides retry button on cancellation/error')
+  assert(callbackCode.includes('Completing Google Sign-In'), 'Provides accessible loading feedback')
+  assert(callbackCode.includes('Return to Sign In'), 'Provides a way back on cancellation/error')
 })
 
 it('validateRedirectRoute blocks open redirect attacks and defaults safely', () => {
@@ -323,7 +357,7 @@ it('Build script generates static /auth/callback/index.html and 404.html route f
 
 it('Direct access to /auth/callback without tokens smoothly redirects to sign in', () => {
   const callbackCode = fs.readFileSync(path.join(rootDir, 'src', 'pages', 'Auth', 'components', 'AuthCallbackView.tsx'), 'utf8')
-  assert(callbackCode.includes('No active Google authentication credentials found'), 'Detects direct access without credentials')
+  assert(callbackCode.includes('No active Google authentication session found'), 'Detects direct access without credentials')
   assert(callbackCode.includes("setCurrentRoute('auth')"), 'Redirects to sign in page')
 })
 

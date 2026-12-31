@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "./animations.css";
 
+/* The site has one light design. "dark:" styles apply only inside a .dark element,
+   not just because the visitor's computer is in dark mode. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-background: #F7F9FC;
   --color-surface: #FFFFFF;
@@ -151,10 +155,11 @@ body {
 
   /* Suppress all interactive dashboard & editor chrome */
   nav,
-  header,
+  header:not(#printable-resume *),
   aside,
   footer,
   button,
+  dialog,
   .no-print,
   .resume-editor-panel,
   .resume-validation-bar,
@@ -168,10 +173,14 @@ body {
   /* Reset layout containers so only the sheet prints */
   main,
   .resume-workspace-container,
+  .resume-preview-panel,
   .resume-preview-viewport,
   #printable-resume,
   .resume-sheet-container {
     display: block !important;
+    zoom: 1 !important;
+    height: auto !important;
+    min-height: 0 !important;
     position: static !important;
     width: 100% !important;
     max-width: 100% !important;

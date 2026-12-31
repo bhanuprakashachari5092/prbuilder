@@ -1,7 +1,9 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react'
 import { authService, type AppUser, type AppSession } from '../../services/authService.ts'
 import { profileService, type Profile } from '../../services/profileService.ts'
 import { isFirebaseConfigured } from '../../lib/firebase.ts'
+import { isAdminAccount } from '../../lib/admin.ts'
+import { claimLocalDrafts } from '../../lib/localDrafts.ts'
 import { useApp } from './AppContext.ts'
 
 export interface AuthContextType {
@@ -12,6 +14,7 @@ export interface AuthContextType {
   isLoading: boolean
   isConfigured: boolean
   refreshProfile: () => Promise<void>
+  refreshUser: () => Promise<void>
   signOut: () => Promise<void>
 }
 
@@ -25,94 +28,63 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState<boolean>(true)
   const isConfigured = isFirebaseConfigured()
 
-  const fetchProfile = useCallback(async (userId: string, authUser?: AppUser | null) => {
+  const currentUid = useRef<string | null>(null)
+
+  const fetchProfile = useCallback(async (authUser: AppUser) => {
     try {
-      if (authUser) {
-        const { data: synced } = await profileService.syncProfileWithAuthUser(authUser)
-        if (synced) {
-          setProfile(synced)
-          return
-        }
-      }
-      const { data } = await profileService.getProfile(userId)
-      if (data) {
-        setProfile(data)
-      }
+      const { data } = await profileService.syncProfileWithAuthUser(authUser)
+      // Ignore a slow answer for someone who has since signed out
+      if (data && currentUid.current === authUser.id) setProfile(data)
     } catch (err) {
       console.warn('Failed to fetch user profile:', err)
     }
   }, [])
 
   const refreshProfile = useCallback(async () => {
-    if (user?.id) {
-      await fetchProfile(user.id, user)
-    }
+    if (user) await fetchProfile(user)
   }, [user, fetchProfile])
 
+  const refreshUser = useCallback(async () => {
+    const fresh = await authService.reloadUser()
+    if (fresh) setUser(fresh)
+  }, [])
+
+  // One listener is the only source of truth: it fires on load, sign-in and sign-out.
   useEffect(() => {
     if (!isConfigured) {
       setIsLoading(false)
       return
     }
 
-    authService.getSession().then(({ session: initialSession }) => {
-      setSession(initialSession)
-      setUser(initialSession?.user ?? null)
-      if (initialSession?.user) {
-        fetchProfile(initialSession.user.id, initialSession.user)
-      }
-      setIsLoading(false)
-    })
+    const subscription = authService.onAuthStateChange((_event, newSession) => {
+      const nextUser = newSession?.user ?? null
+      const changed = currentUid.current !== (nextUser?.id ?? null)
+      currentUid.current = nextUser?.id ?? null
+      if (nextUser) claimLocalDrafts(nextUser.id)
 
-    const subscription = authService.onAuthStateChange(async (event, newSession) => {
       setSession(newSession)
-      setUser(newSession?.user ?? null)
-      if (newSession?.user) {
-        await fetchProfile(newSession.user.id, newSession.user)
-      } else {
-        setProfile(null)
-        if (event === 'SIGNED_OUT') {
-          setCurrentRoute('home')
-        }
-      }
-
-      if (event === 'PASSWORD_RECOVERY') {
-        try {
-          sessionStorage.setItem('prbuilder_auth_mode', 'recovery')
-        } catch {
-          // ignore
-        }
-        setCurrentRoute('auth')
-      }
-
+      setUser(nextUser)
+      if (changed) setProfile(null)
       setIsLoading(false)
+
+      if (nextUser) fetchProfile(nextUser)
     })
 
     return () => {
-      subscription?.unsubscribe()
+      subscription.unsubscribe()
     }
-  }, [isConfigured, fetchProfile, setCurrentRoute])
+  }, [isConfigured, fetchProfile])
 
   const handleSignOut = async () => {
-    try {
-      sessionStorage.removeItem('prbuilder_auth_mode')
-    } catch {
-      // ignore
+    const { error } = await authService.signOut()
+    if (error) {
+      console.error('Sign out failed:', error)
+      return
     }
-    await authService.signOut()
-    setUser(null)
-    setSession(null)
-    setProfile(null)
     setCurrentRoute('home')
   }
 
-  const isAdmin = Boolean(
-    profile?.is_admin ||
-    user?.app_metadata?.role === 'admin' ||
-    user?.user_metadata?.role === 'admin' ||
-    user?.email?.toLowerCase() === 'admin@gmail.com' ||
-    user?.email?.toLowerCase() === 'bhanuprakashachari5092@gmail.com'
-  )
+  const isAdmin = isAdminAccount(user)
 
   return (
     <AuthContext.Provider
@@ -124,6 +96,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         isConfigured,
         refreshProfile,
+        refreshUser,
         signOut: handleSignOut,
       }}
     >

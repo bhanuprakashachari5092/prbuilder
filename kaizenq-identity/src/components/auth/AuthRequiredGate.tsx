@@ -55,7 +55,7 @@ export const AuthRequiredGate: React.FC<AuthRequiredGateProps> = ({
           </h1>
 
           <p className="text-xs sm:text-sm text-[#64748B] max-w-md mx-auto leading-relaxed">
-            To build, customize, and save your work in the {targetRouteName}, you must have an active account. Your drafts will automatically sync with your private cloud database.
+            You need a free account to build and save your work. Your drafts are saved to your account as you go.
           </p>
         </div>
 
@@ -63,15 +63,15 @@ export const AuthRequiredGate: React.FC<AuthRequiredGateProps> = ({
         <div className="p-4 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] text-left text-xs space-y-2.5">
           <div className="flex items-center gap-2.5 text-[#111827]">
             <CheckCircle2 className="w-4 h-4 text-[#2563EB] shrink-0" />
-            <span>Secure cloud draft persistence with Row-Level Security</span>
+            <span>Drafts saved to your account and open on any device</span>
           </div>
           <div className="flex items-center gap-2.5 text-[#111827]">
             <CheckCircle2 className="w-4 h-4 text-[#2563EB] shrink-0" />
-            <span>ATS-calibrated resume export and template switching</span>
+            <span>ATS-friendly resume templates with PDF download</span>
           </div>
           <div className="flex items-center gap-2.5 text-[#111827]">
             <CheckCircle2 className="w-4 h-4 text-[#2563EB] shrink-0" />
-            <span>Live portfolio publishing with personal .xyz domain routing</span>
+            <span>A live portfolio at your own link</span>
           </div>
         </div>
 
@@ -97,21 +97,6 @@ export const AuthRequiredGate: React.FC<AuthRequiredGateProps> = ({
           >
             Already have an account? Sign In
           </Button>
-
-          {targetRouteName.toLowerCase().includes('admin') && (
-            <button
-              onClick={() => {
-                if (typeof window !== 'undefined') {
-                  window.localStorage.setItem('pr_builder_admin_demo', 'true')
-                  window.location.reload()
-                }
-              }}
-              className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 text-xs font-semibold cursor-pointer transition-colors"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-              <span>Unlock Admin Console (Owner Diagnostic Mode)</span>
-            </button>
-          )}
 
           <button
             onClick={onGoHome}

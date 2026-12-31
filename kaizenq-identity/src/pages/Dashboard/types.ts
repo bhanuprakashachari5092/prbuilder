@@ -19,6 +19,8 @@ export interface DemoStudentData {
   id: string
   name: string
   handle: string
+  /** Slug of the saved portfolio, used for its /p/ link. */
+  publicSlug?: string
   avatarInitials: string
   role: string
   institution: string

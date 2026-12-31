@@ -188,7 +188,7 @@ export const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
     containerStyles += 'bg-white hover:bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-800'
   } else {
     // primary / glow
-    containerStyles += 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 border-blue-600/40 text-white shadow-blue-500/20'
+    containerStyles += 'bg-[#2563EB] hover:bg-[#1D4ED8] border-transparent text-white'
   }
 
   return (
@@ -274,7 +274,7 @@ export const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
 
         {/* Dropdown Menu */}
         {showMenu && (
-          <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-1.5 z-50 text-xs text-slate-800 dark:text-slate-200 space-y-1 animate-fadeIn">
+          <div className="absolute right-0 top-full mt-2 w-64 bg-white border border-slate-200 rounded-2xl shadow-xl p-1.5 z-50 text-xs text-slate-800 space-y-1 animate-fadeIn">
             <button
               type="button"
               onClick={() => {
@@ -284,17 +284,17 @@ export const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
                 }
                 triggerExport(effectiveData, 'direct')
               }}
-              className="w-full flex items-start gap-2.5 px-3 py-2 text-left rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer group"
+              className="w-full flex items-start gap-2.5 px-3 py-2 text-left rounded-xl hover:bg-slate-50 transition-colors cursor-pointer group"
             >
-              <div className="p-1 rounded-lg bg-blue-50 dark:bg-blue-950 text-blue-600 dark:text-blue-400 mt-0.5 shrink-0">
+              <div className="p-1 rounded-lg bg-blue-50 text-blue-600 mt-0.5 shrink-0">
                 <Download className="w-4 h-4" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
-                  <p className="font-semibold text-slate-900 dark:text-white group-hover:text-blue-600">
+                  <p className="font-semibold text-slate-900 group-hover:text-blue-600">
                     Direct PDF Download
                   </p>
-                  <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                  <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
                     .pdf
                   </span>
                 </div>
@@ -313,17 +313,17 @@ export const ResumeDownloadButton: React.FC<ResumeDownloadButtonProps> = ({
                 }
                 triggerExport(effectiveData, 'print')
               }}
-              className="w-full flex items-start gap-2.5 px-3 py-2 text-left rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer group"
+              className="w-full flex items-start gap-2.5 px-3 py-2 text-left rounded-xl hover:bg-slate-50 transition-colors cursor-pointer group"
             >
-              <div className="p-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 mt-0.5 shrink-0">
+              <div className="p-1 rounded-lg bg-slate-100 text-slate-600 mt-0.5 shrink-0">
                 <Printer className="w-4 h-4" />
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center justify-between">
-                  <p className="font-semibold text-slate-900 dark:text-white group-hover:text-blue-600">
+                  <p className="font-semibold text-slate-900 group-hover:text-blue-600">
                     Print / System Dialog
                   </p>
-                  <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                  <span className="text-[10px] font-mono font-medium px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">
                     A4
                   </span>
                 </div>

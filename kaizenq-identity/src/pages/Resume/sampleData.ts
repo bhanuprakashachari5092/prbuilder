@@ -118,7 +118,7 @@ export const SAMPLE_RESUME_DATA: ResumeData = {
       name: 'National Hackathon Top 10 Builder Credential',
       issuer: 'Engineering Innovation Forum',
       issueDate: '2026',
-      credentialUrl: 'https://verify.kaizenq.id/cert/hackathon-089',
+      credentialUrl: 'https://example.com/certificates/hackathon-089',
     },
     {
       id: 'cert_2',

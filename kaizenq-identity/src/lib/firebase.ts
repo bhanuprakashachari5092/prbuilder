@@ -1,7 +1,6 @@
 import { initializeApp, getApps, getApp, type FirebaseApp } from 'firebase/app'
-import { getAuth, type Auth } from 'firebase/auth'
-import { getFirestore, type Firestore } from 'firebase/firestore'
-import { getStorage, type FirebaseStorage } from 'firebase/storage'
+import { connectAuthEmulator, getAuth, type Auth } from 'firebase/auth'
+import { connectFirestoreEmulator, getFirestore, type Firestore } from 'firebase/firestore'
 import { getAnalytics, isSupported as isAnalyticsSupported, type Analytics } from 'firebase/analytics'
 
 const firebaseConfig = {
@@ -23,10 +22,16 @@ export function isFirebaseConfigured(): boolean {
 export const app: FirebaseApp = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig)
 export const auth: Auth = getAuth(app)
 export const db: Firestore = getFirestore(app, FIRESTORE_DATABASE_ID)
-export const storage: FirebaseStorage = getStorage(app)
+
+// Local testing only: set VITE_FIREBASE_EMULATORS=1 to use the Firebase emulators instead of the live project.
+const useEmulators = import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATORS === '1'
+if (useEmulators) {
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectFirestoreEmulator(db, '127.0.0.1', 8080)
+}
 
 let analyticsInstance: Analytics | null = null
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && !useEmulators) {
   isAnalyticsSupported()
     .then((supported) => {
       if (supported) {

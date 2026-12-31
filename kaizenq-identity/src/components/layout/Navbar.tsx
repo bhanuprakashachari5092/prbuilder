@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { motion, AnimatePresence } from 'motion/react'
+import { motion, AnimatePresence, useScroll } from 'motion/react'
 import { Menu, X, ArrowRight, Shield, FileText, Globe, Sparkles } from 'lucide-react'
 import { PRLogo } from '../brand/PRLogo.tsx'
 import { Button } from '../ui/Button.tsx'
@@ -8,47 +8,33 @@ import { cn } from '../../lib/utils.ts'
 import { useApp } from '../../app/providers/AppContext.ts'
 import { useAuth } from '../../app/providers/AuthContext.tsx'
 
-import { useReducedMotion } from '../../hooks/useReducedMotion.ts'
+import { useHomeSection } from '../../hooks/useHomeSection.ts'
 
 export interface NavbarProps {
   onOpenAuth?: (mode?: 'signin' | 'signup') => void
   onOpenBuilder?: () => void
-  revealOnScroll?: boolean
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
   onOpenAuth: _onOpenAuth,
   onOpenBuilder: _onOpenBuilder,
-  revealOnScroll = false,
 }) => {
   const { setCurrentRoute, setIsAuthOpen, setAuthMode, setTargetRouteAfterAuth } = useApp()
   const { user, isAdmin } = useAuth()
-  const shouldReduceMotion = useReducedMotion()
+  const goToSection = useHomeSection()
+  const { scrollYProgress } = useScroll()
   const [isScrolled, setIsScrolled] = useState(false)
-  const [isHeroRevealed, setIsHeroRevealed] = useState(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 768) return true
-    return !revealOnScroll || shouldReduceMotion
-  })
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   useEffect(() => {
     const handleScroll = () => {
-      const scrollY = window.scrollY
-      setIsScrolled(scrollY > 15)
-      if (revealOnScroll && !shouldReduceMotion) {
-        if (window.innerWidth < 768) {
-          setIsHeroRevealed(true)
-          return
-        }
-        const revealThreshold = Math.max(window.innerHeight * 0.08, 40)
-        setIsHeroRevealed(scrollY >= revealThreshold)
-      }
+      setIsScrolled(window.scrollY > 15)
     }
 
     handleScroll()
     window.addEventListener('scroll', handleScroll, { passive: true })
     return () => window.removeEventListener('scroll', handleScroll)
-  }, [revealOnScroll, shouldReduceMotion])
+  }, [])
 
   // Prevent background scrolling when mobile menu is active
   useEffect(() => {
@@ -75,13 +61,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const handleNavClick = (href: string) => {
     setMobileMenuOpen(false)
-    if (href.startsWith('#')) {
-      const el = document.querySelector(href)
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth' })
-        return
-      }
-    }
+    goToSection(href.slice(1))
   }
 
   const handleBuilderClick = (target: 'resume' | 'portfolio') => {
@@ -117,13 +97,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header
       className={cn(
-        'fixed top-0 left-0 right-0 z-40 transition-all duration-500 ease-out',
-        revealOnScroll && !isHeroRevealed
-          ? 'opacity-0 -translate-y-4 pointer-events-none'
-          : 'opacity-100 translate-y-0 pointer-events-auto',
+        'fixed top-0 left-0 right-0 z-40 border-b py-3 sm:py-4 transition-[background-color,border-color,box-shadow] duration-300',
         isScrolled
-          ? 'bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] shadow-sm py-3'
-          : 'bg-transparent border-b border-transparent py-4 sm:py-5',
+          ? 'bg-white border-[#E2E8F0] shadow-sm'
+          : 'bg-transparent border-transparent',
       )}
     >
       <Container size="xl">
@@ -144,7 +121,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Desktop Navigation Links */}
           <nav
-            className="hidden md:flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] backdrop-blur-md shadow-sm"
+            className="hidden md:flex items-center gap-1 px-3 py-1.5 rounded-full bg-white border border-[#E2E8F0] shadow-sm"
             aria-label="Main Navigation"
           >
             <a
@@ -156,6 +133,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               className="px-3.5 py-1.5 text-xs lg:text-sm font-medium text-[#64748B] hover:text-[#111827] transition-colors rounded-full hover:bg-[#F8FAFC]"
             >
               Features
+            </a>
+            <a
+              href="#templates"
+              onClick={(e) => {
+                e.preventDefault()
+                handleNavClick('#templates')
+              }}
+              className="px-3.5 py-1.5 text-xs lg:text-sm font-medium text-[#64748B] hover:text-[#111827] transition-colors rounded-full hover:bg-[#F8FAFC]"
+            >
+              Templates
             </a>
             <button
               onClick={() => handleBuilderClick('resume')}
@@ -210,6 +197,13 @@ export const Navbar: React.FC<NavbarProps> = ({
         </div>
       </Container>
 
+      {/* Page scroll progress */}
+      <motion.div
+        aria-hidden="true"
+        style={{ scaleX: scrollYProgress }}
+        className="absolute bottom-0 inset-x-0 h-0.5 bg-[#2563EB] origin-left"
+      />
+
       {/* Mobile Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
@@ -218,7 +212,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="md:hidden bg-white/98 border-b border-[#E2E8F0] backdrop-blur-xl px-4 pt-3 pb-6 overflow-hidden shadow-xl"
+            className="md:hidden bg-white border-b border-[#E2E8F0] px-4 pt-3 pb-6 overflow-hidden shadow-xl"
           >
             <div className="flex flex-col gap-1.5">
               <a
